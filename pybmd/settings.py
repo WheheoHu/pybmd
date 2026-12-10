@@ -16,6 +16,19 @@ if not _resolve:
     raise ImportError("DaVinci Resolve object is not initialized.")
 
 
+class FlatPass(Enum):
+    """Flat pass modes accepted by ``RenderSetting.FlatPass`` (DR 21.2.1+)."""
+
+    OFF = _resolve.FLAT_PASS_OFF
+    WITH_CLIP_SETTINGS = _resolve.FLAT_PASS_WITH_CLIP_SETTINGS
+    ALWAYS_ON = _resolve.FLAT_PASS_ALWAYS_ON
+
+
+# Private alias so ``RenderSetting.FlatPass`` and ``RenderJobInfo.FlatPass`` do not
+# shadow the ``FlatPass`` enum inside their own class bodies.
+_FlatPass = FlatPass
+
+
 class RenderSetting(BaseModel):
     """RenderSetting Object to store render setting.
 
@@ -23,6 +36,8 @@ class RenderSetting(BaseModel):
     to DaVinci Resolve (see ``Project.set_render_settings``); unset fields keep
     their current value in DR. No preset defaults are baked into the model.
     """
+
+    model_config = ConfigDict(use_enum_values=True)
 
     TargetDir: str | None = Field(
         default=None, description="Target directory for rendered output"
@@ -37,6 +52,9 @@ class RenderSetting(BaseModel):
     MarkIn: int | None = Field(default=None, ge=0, description="Start frame for rendering")
     MarkOut: int | None = Field(default=None, ge=0, description="End frame for rendering")
 
+    UseUniqueFilenames: bool | None = Field(
+        default=None, description="Enable unique filenames"
+    )
     UniqueFilenameStyle: Literal[0, 1] | None = Field(
         default=None, description="Filename uniqueness style: 0 for prefix, 1 for suffix"
     )
@@ -56,6 +74,10 @@ class RenderSetting(BaseModel):
         description="Video quality: 0 for automatic, 1+ for bit rate, or quality level string",
     )
 
+    AudioFormat: str | None = Field(
+        default=None,
+        description='Audio format, e.g. "mp3" (only if ExportVideo is False)',
+    )
     AudioCodec: str | None = Field(default=None, description="Audio codec to use")
     AudioBitDepth: int | None = Field(default=None, gt=0, description="Audio bit depth in bits")
     AudioSampleRate: int | None = Field(default=None, gt=0, description="Audio sample rate in Hz")
@@ -131,6 +153,23 @@ class RenderSetting(BaseModel):
         default=None,
         description='Data burn-in preset name to apply to the render, or "" for none '
         "(DaVinci Resolve 21.0.4+)",
+    )
+
+    RenderAtSourceResolution: bool | None = Field(
+        default=None,
+        description="Render at source resolution (Individual clips render mode with "
+        "video export only) (DaVinci Resolve 21.2.1+)",
+    )
+
+    DisableSizingAndBlankingOutput: bool | None = Field(
+        default=None,
+        description="Disable sizing and blanking output (DaVinci Resolve 21.2.1+)",
+    )
+
+    FlatPass: _FlatPass | int | float | None = Field(
+        default=None,
+        description="Flat pass mode: FlatPass.OFF, FlatPass.WITH_CLIP_SETTINGS or "
+        "FlatPass.ALWAYS_ON (DaVinci Resolve 21.2.1+)",
     )
 
     @field_validator("VideoQuality")
@@ -1475,6 +1514,40 @@ class ExportFrameOptions(BaseModel):
         description="Caps the longer edge in pixels, scaling the other edge "
         "proportionally (default: 0, no scaling)",
     )
+    quality: int | None = Field(
+        default=None,
+        ge=1,
+        le=100,
+        description="Image quality, 1 to 100 (JPEG only, default: 100) (DR 21.2+)",
+    )
+    roiX: float | None = Field(
+        default=None,
+        ge=0.0,
+        le=1.0,
+        description="Left edge of the region of interest as a fraction of frame width, "
+        "0.0 to 1.0 (default: 0.0) (DR 21.2+)",
+    )
+    roiY: float | None = Field(
+        default=None,
+        ge=0.0,
+        le=1.0,
+        description="Top edge of the region of interest as a fraction of frame height, "
+        "0.0 to 1.0 (default: 0.0) (DR 21.2+)",
+    )
+    roiWidth: float | None = Field(
+        default=None,
+        gt=0.0,
+        le=1.0,
+        description="Width of the region of interest as a fraction of frame width, "
+        "0.0 to 1.0 (default: 1.0; jpg and png output only) (DR 21.2+)",
+    )
+    roiHeight: float | None = Field(
+        default=None,
+        gt=0.0,
+        le=1.0,
+        description="Height of the region of interest as a fraction of frame height, "
+        "0.0 to 1.0 (default: 1.0) (DR 21.2+)",
+    )
 
     @model_validator(mode="after")
     def _file_output_needs_path(self) -> "ExportFrameOptions":
@@ -1494,6 +1567,16 @@ class ExportFrameResult(BaseModel):
         default=None,
         description='Base64-encoded image bytes (set when outputType is "encodedString" '
         "and success is True)",
+    )
+    width: int | None = Field(
+        default=None,
+        description="Width in pixels of the exported frame, after maxDimension was "
+        "applied (set when success is True) (DR 21.2+)",
+    )
+    height: int | None = Field(
+        default=None,
+        description="Height in pixels of the exported frame, after maxDimension was "
+        "applied (set when success is True) (DR 21.2+)",
     )
 
     def decode_data(self) -> bytes | None:
@@ -1522,8 +1605,8 @@ class ThumbnailFrame(BaseModel):
 
 
 class ExportThumbnailsOptions(BaseModel):
-    """Settings (``export_thumbnails_options``) for ``Timeline`` / ``MediaPoolItem`` /
-    ``PhotoAlbum`` ``export_thumbnails``.
+    """Settings (``export_thumbnails_options``) for ``Timeline`` / ``TimelineItem`` /
+    ``MediaPoolItem`` / ``PhotoAlbum`` ``export_thumbnails``.
 
     All fields are optional; only fields explicitly set are sent
     (use ``model_dump(exclude_none=True)``).
@@ -2090,3 +2173,254 @@ class PhotoAlbumItemProperties(BaseModel):
         default=None, description="Enable/disable the Source Looks filter section"
     )
     SourceLookType: PhotoLookType | None = Field(default=None, description="Look preset")
+
+
+###################################
+# ASC CDL (DR 21.2)
+
+
+class CDL(BaseModel):
+    """ASC CDL values used by ``TimelineItem.get_cdl`` / ``set_cdl`` and
+    ``PhotoAlbumItem.get_cdl`` / ``set_cdl``.
+
+    All fields are optional; only fields explicitly set are sent
+    (use ``model_dump(exclude_none=True)``).
+    """
+
+    NodeIndex: int | None = Field(
+        default=None,
+        ge=1,
+        description="Target node index, 1 <= NodeIndex <= total number of nodes",
+    )
+    Slope: str | None = Field(
+        default=None,
+        description='RGB slope values as a space-separated string, e.g. "0.5 0.4 0.2"',
+    )
+    Offset: str | None = Field(
+        default=None,
+        description='RGB offset values as a space-separated string, e.g. "0.4 0.3 0.2"',
+    )
+    Power: str | None = Field(
+        default=None,
+        description='RGB power values as a space-separated string, e.g. "0.6 0.7 0.8"',
+    )
+    Saturation: float | None = Field(
+        default=None, description="Saturation value, e.g. 0.65"
+    )
+
+
+###################################
+# Project Library (DR 21.2.1)
+
+
+class ProjectLibraryInfo(BaseModel):
+    """Project library connection descriptor used by ``ProjectManager``
+    ``get_current_project_library``, ``get_project_library_list`` and
+    ``set_current_project_library``.
+    """
+
+    ProjectLibraryType: Literal["Local", "Network", "Cloud"] | str | None = Field(
+        default=None, description='"Local", "Network" or "Cloud"'
+    )
+    ProjectLibraryName: str | None = Field(
+        default=None, description="Project library name"
+    )
+    IpAddress: str | None = Field(
+        default=None,
+        description='IP address of the Network server, e.g. "127.0.0.1" (optional)',
+    )
+
+
+###################################
+# Clip Property Options (DR 21.2.1)
+
+
+class ClipPropertyOptions(BaseModel):
+    """Options for ``MediaPoolItem.get_clip_property`` (DR 21.2.1+).
+
+    All fields are optional; only fields explicitly set are sent
+    (use ``model_dump(exclude_none=True)``).
+    """
+
+    skipEmpty: bool | None = Field(
+        default=None,
+        description="Omit properties with empty values from the returned dict "
+        "(default: False)",
+    )
+
+
+###################################
+# Timeline Import Options (DR 21.2.1)
+
+
+class ImportTimelineOptions(BaseModel):
+    """Options (``importOptions``) for ``MediaPool.import_timeline_from_file``.
+
+    Field names match the exact camelCase keys DaVinci Resolve expects. All fields are
+    optional; only fields explicitly set are sent. ``sourceClipsFolders`` accepts
+    ``pybmd.folder.Folder`` instances (unwrapped automatically by
+    ``MediaPool.import_timeline_from_file``) or raw Resolve folder objects.
+    """
+
+    model_config = ConfigDict(arbitrary_types_allowed=True)
+
+    timelineName: str | None = Field(
+        default=None,
+        description="Name for the created timeline (not valid for DRT import)",
+    )
+    importSourceClips: bool | None = Field(
+        default=None,
+        description="Import source clips into media pool (default: True, not valid for DRT)",
+    )
+    sourceClipsPath: str | None = Field(
+        default=None,
+        description="Filesystem path to search for source clips if media is inaccessible",
+    )
+    sourceClipsFolders: list[Any] | None = Field(
+        default=None,
+        description="Media Pool Folder objects to search for source clips if "
+        "importSourceClips is False",
+    )
+    interlaceProcessing: bool | None = Field(
+        default=None, description="Enable interlace processing (AAF import only)"
+    )
+    setProjectSettings: bool | None = Field(
+        default=None,
+        description="Automatically set project settings to match the imported timeline "
+        "(default: True) (DR 21.2.1+)",
+    )
+
+
+###################################
+# Render Job Info (DR 21.2.1)
+
+
+class RenderJobInfo(BaseModel):
+    """Render job entry returned by ``Project.get_render_job_list``.
+
+    Extra keys returned by DaVinci Resolve beyond the documented fields are preserved.
+    """
+
+    model_config = ConfigDict(extra="allow")
+
+    JobId: str | None = Field(default=None, description="Unique job identifier")
+    RenderJobName: str | None = Field(default=None, description="Job display name")
+    TimelineName: str | None = Field(default=None, description="Source timeline name")
+    TargetDir: str | None = Field(default=None, description="Output directory path")
+    RemoteWorkstation: str | None = Field(
+        default=None,
+        description='Hostname of the remote render system the job targets; "" = local '
+        'render, "*" = any remote system, "?" = unknown system (DR 21.2.1+)',
+    )
+    IsExportVideo: bool | None = Field(default=None, description="Video export enabled")
+    IsExportAudio: bool | None = Field(default=None, description="Audio export enabled")
+    FormatWidth: int | None = Field(default=None, description="Output width in pixels")
+    FormatHeight: int | None = Field(default=None, description="Output height in pixels")
+    FrameRate: str | float | None = Field(
+        default=None, description='Frame rate, e.g. "23.976"'
+    )
+    PixelAspectRatio: float | str | None = Field(
+        default=None, description="Pixel aspect ratio"
+    )
+    MarkIn: int | None = Field(default=None, description="Mark in frame")
+    MarkOut: int | None = Field(default=None, description="Mark out frame")
+    AudioBitDepth: int | None = Field(
+        default=None, description="Audio bit depth, e.g. 16, 24"
+    )
+    AudioSampleRate: int | None = Field(
+        default=None, description="Audio sample rate, e.g. 48000"
+    )
+    ExportAlpha: bool | None = Field(
+        default=None, description="Alpha channel export enabled"
+    )
+    AlphaMode: int | None = Field(
+        default=None,
+        description="0 = Premultiplied, 1 = Straight (set when ExportAlpha is True)",
+    )
+    OutputFilename: str | None = Field(default=None, description="Output file name(s)")
+    RenderMode: str | None = Field(
+        default=None, description='"Single clip" or "Individual clips"'
+    )
+    RenderAtSourceResolution: bool | None = Field(
+        default=None,
+        description="Render at source resolution enabled (DR 21.2.1+)",
+    )
+    DisableSizingAndBlankingOutput: bool | None = Field(
+        default=None,
+        description="Sizing and blanking output disabled (DR 21.2.1+)",
+    )
+    FlatPass: int | float | None = Field(
+        default=None,
+        description="Flat pass mode: 0 = Off, 1 = With clip settings, 2 = Always on "
+        "(DR 21.2.1+)",
+    )
+    PresetName: str | None = Field(default=None, description="Render preset name")
+    VideoFormat: str | None = Field(
+        default=None, description='Video format name, e.g. "QuickTime"'
+    )
+    VideoCodec: str | None = Field(default=None, description="Video codec name")
+    AudioCodec: str | None = Field(default=None, description="Audio codec name")
+    EncodingProfile: str | None = Field(
+        default=None, description='Encoding profile, e.g. "Main10"'
+    )
+    MultiPassEncode: bool | None = Field(
+        default=None, description="Multi-pass encoding enabled"
+    )
+    NetworkOptimization: bool | None = Field(
+        default=None, description="Network optimization enabled"
+    )
+    UploadStatus: str | None = Field(
+        default=None, description="Upload status, if applicable"
+    )
+    ClipStartFrame: int | None = Field(
+        default=None, description="Clip start frame number"
+    )
+    TimelineStartTimecode: str | None = Field(
+        default=None, description='Timeline start timecode, e.g. "01:00:00:00"'
+    )
+    ReplaceExistingFilesInPlace: bool | None = Field(
+        default=None, description="Replace existing files when rendering"
+    )
+    PhotoAlbumName: str | None = Field(
+        default=None, description="Source photo album name"
+    )
+    PhotoCount: int | None = Field(default=None, description="Number of photos")
+    PhotoFormat: str | None = Field(
+        default=None, description='Photo image format name, e.g. "JPEG"'
+    )
+    PhotoScaleMode: int | float | None = Field(
+        default=None, description="Photo scaling mode"
+    )
+    PhotoScaleWidth: int | None = Field(
+        default=None,
+        description="Photo width in pixels when PhotoScaleMode is PHOTO_SCALE_DIMENSIONS",
+    )
+    PhotoScaleHeight: int | None = Field(
+        default=None,
+        description="Photo height in pixels when PhotoScaleMode is PHOTO_SCALE_DIMENSIONS",
+    )
+    PhotoScaleShortSide: int | None = Field(
+        default=None,
+        description="Photo short side in pixels when PhotoScaleMode is PHOTO_SCALE_SHORT_SIDE",
+    )
+    PhotoScaleLongSide: int | None = Field(
+        default=None,
+        description="Photo long side in pixels when PhotoScaleMode is PHOTO_SCALE_LONG_SIDE",
+    )
+    PhotoScalePercent: int | None = Field(
+        default=None,
+        description="Photo scale in percent when PhotoScaleMode is PHOTO_SCALE_PERCENT",
+    )
+    PhotoScaleMegapixels: float | None = Field(
+        default=None,
+        description="Photo size in megapixels when PhotoScaleMode is PHOTO_SCALE_MEGAPIXELS",
+    )
+    PhotoAllowEnlarge: bool | None = Field(
+        default=None, description="Photo scaling above original allowed"
+    )
+    PhotoResolution: int | None = Field(
+        default=None, description="Photo resolution value"
+    )
+    PhotoResolutionUnit: int | float | None = Field(
+        default=None, description="Photo resolution unit"
+    )

@@ -1,5 +1,5 @@
 from enum import Enum
-from typing import TYPE_CHECKING, Dict, List
+from typing import TYPE_CHECKING, Dict, List, Optional
 
 
 if TYPE_CHECKING:
@@ -813,6 +813,8 @@ class Timeline(WrapperBase):
     def get_selected_clips(self) -> List[TimelineItem]:
         """Returns the currently selected timeline items.
 
+        Since DaVinci Resolve 21.2.1 this also returns selected transitions.
+
         Returns:
             List[TimelineItem]: the currently selected timeline items
 
@@ -1097,7 +1099,7 @@ class Timeline(WrapperBase):
         Version:
             Added in DaVinci Resolve 21.2
         """
-        from pybmd.settings import ExportThumbnailsResult, ThumbnailFrame as _TF
+        from pybmd.settings import ExportThumbnailsResult
 
         resolved_frames = [
             f if isinstance(f, (int, dict)) else f.model_dump(exclude_none=True)
@@ -1173,3 +1175,25 @@ class Timeline(WrapperBase):
             move_linked_items,
             subframe_precision,
         )
+
+    ##############################################################################################################################
+    # An API in the DR 21.2.1 API reference that pybmd had not wrapped. The changelog does
+    # not say which version introduced it, so it carries no version check.
+
+    def get_items_by_unique_ids(
+        self, unique_ids: List[str]
+    ) -> List[Optional[TimelineItem]]:
+        """Returns items from any track matching each unique ID, in the same order.
+
+        Args:
+            unique_ids (List[str]): list of item unique IDs from
+                :meth:`TimelineItem.get_unique_id`
+
+        Returns:
+            List[TimelineItem | None]: matching :class:`TimelineItem` objects in the
+                same order as ``unique_ids``, with ``None`` where there is no match
+        """
+        items = self._timeline.GetItemsByUniqueIds(unique_ids)
+        if not items:
+            return []
+        return [TimelineItem(item) if item is not None else None for item in items]

@@ -17,6 +17,7 @@ if TYPE_CHECKING:
         PhotoRenderSettings,
         ProjectSettingsPresetInfo,
         QuickExportRenderStatus,
+        RenderJobInfo,
         RenderSetting,
         SlateAnalysisStatus,
         SmartReframeStatus,
@@ -113,9 +114,18 @@ class Project(WrapperBase):
         """Returns a dict (format -> file extension) of available render formats."""
         return self._project.GetRenderFormats()
 
-    def get_render_job_list(self) -> list:
-        """Returns a list of render jobs and their information."""
-        return self._project.GetRenderJobList()
+    def get_render_job_list(self) -> List["RenderJobInfo"]:
+        """Returns a list of render jobs and their information.
+
+        Returns:
+            List[RenderJobInfo]: render job entries, including DR 21.2.1 fields
+                ``RemoteWorkstation``, ``RenderAtSourceResolution``,
+                ``DisableSizingAndBlankingOutput`` and ``FlatPass``
+        """
+        from pybmd.settings import RenderJobInfo
+
+        jobs = self._project.GetRenderJobList() or []
+        return [RenderJobInfo(**job) for job in jobs]
 
     def get_render_job_status(self, job_id: str) -> dict:
         """Returns a dict with job status and completion percentage of the job by given jobId (string)."""
@@ -1096,3 +1106,78 @@ class Project(WrapperBase):
         if not status:
             return {}
         return QuickExportRenderStatus(**status)
+
+    ##############################################################################################################################
+    # An API in the DR 21.2.1 API reference that pybmd had not wrapped. The changelog does
+    # not say which version introduced it, so it carries no version check.
+
+    def get_timeline_from_unique_id(self, unique_id: str) -> Optional[Timeline]:
+        """Returns the timeline whose :meth:`Timeline.get_unique_id` matches ``unique_id``.
+
+        Args:
+            unique_id (str): timeline unique ID
+
+        Returns:
+            Timeline | None: the matching timeline, or None if no timeline matches
+        """
+        timeline = self._project.GetTimelineFromUniqueId(unique_id)
+        if timeline is None:
+            return None
+        return Timeline(timeline)
+
+    ##############################################################################################################################
+    # Add at DR 21.2.1
+
+    @requires_resolve_version(added_in="21.2.1")
+    def get_remote_rendering_workstations(self) -> List[str]:
+        """Returns the hostnames of systems available for remote rendering.
+
+        Returns:
+            List[str]: available remote workstation hostnames
+
+        Raises:
+            APIVersionError: If Resolve version < 21.2.1
+
+        Version:
+            Added in DaVinci Resolve 21.2.1
+        """
+        return self._project.GetRemoteRenderingWorkstations() or []
+
+    @requires_resolve_version(added_in="21.2.1")
+    def get_render_job_remote_workstation(self, job_id: str) -> str:
+        """Returns the hostname of the remote system a render job targets.
+
+        Args:
+            job_id (str): unique render job ID
+
+        Returns:
+            str: remote workstation hostname; ``""`` for local render, ``"*"`` for
+                any available remote system, or ``"?"`` for an unknown system
+
+        Raises:
+            APIVersionError: If Resolve version < 21.2.1
+
+        Version:
+            Added in DaVinci Resolve 21.2.1
+        """
+        return self._project.GetRenderJobRemoteWorkstation(job_id)
+
+    @requires_resolve_version(added_in="21.2.1")
+    def set_render_job_remote_workstation(self, job_id: str, hostname: str) -> bool:
+        """Sets the hostname of the remote system a render job should render on.
+
+        Args:
+            job_id (str): unique render job ID
+            hostname (str): target workstation hostname; pass ``"*"`` to use any
+                available remote system, or ``""`` to render locally
+
+        Returns:
+            bool: True if successful, False otherwise
+
+        Raises:
+            APIVersionError: If Resolve version < 21.2.1
+
+        Version:
+            Added in DaVinci Resolve 21.2.1
+        """
+        return self._project.SetRenderJobRemoteWorkstation(job_id, hostname)

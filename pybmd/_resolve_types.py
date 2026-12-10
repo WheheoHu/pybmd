@@ -386,3 +386,41 @@ class ResolveObject(Protocol):
     PHOTO_LOOK_ROSE: float
     PHOTO_LOOK_VIBRANT: float
     PHOTO_LOOK_WARM: float
+
+    ###########################################################
+    # Historical constants present in Resolve API reference
+
+    # Keyframe modes
+    KEYFRAME_MODE_ALL: float
+    KEYFRAME_MODE_COLOR: float
+    KEYFRAME_MODE_SIZING: float
+
+    # Cloud sync status values
+    CLOUD_SYNC_DEFAULT: float
+    CLOUD_SYNC_DOWNLOAD_IN_QUEUE: float
+    CLOUD_SYNC_DOWNLOAD_IN_PROGRESS: float
+    CLOUD_SYNC_DOWNLOAD_SUCCESS: float
+    CLOUD_SYNC_DOWNLOAD_FAIL: float
+    CLOUD_SYNC_DOWNLOAD_NOT_FOUND: float
+    CLOUD_SYNC_UPLOAD_IN_QUEUE: float
+    CLOUD_SYNC_UPLOAD_IN_PROGRESS: float
+    CLOUD_SYNC_UPLOAD_SUCCESS: float
+    CLOUD_SYNC_UPLOAD_FAIL: float
+    CLOUD_SYNC_UPLOAD_NOT_FOUND: float
+    CLOUD_SYNC_SUCCESS: float
+
+    # Dolby Vision analysis
+    DLB_BLEND_SHOTS: float
+
+    # Node cache modes
+    CACHE_AUTO_ENABLED: float
+    CACHE_DISABLED: float
+    CACHE_ENABLED: float
+
+    ###########################################################
+    # Add at DR 21.2.1
+
+    # Flat pass render modes
+    FLAT_PASS_OFF: float
+    FLAT_PASS_WITH_CLIP_SETTINGS: float
+    FLAT_PASS_ALWAYS_ON: float

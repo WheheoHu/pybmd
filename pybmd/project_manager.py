@@ -1,4 +1,4 @@
-from pybmd.decorators import minimum_resolve_version
+from pybmd.decorators import minimum_resolve_version, requires_resolve_version
 from pathlib import Path
 from pybmd._wrapper_base import WrapperBase
 from pybmd.project import Project
@@ -6,7 +6,11 @@ from typing import TYPE_CHECKING, Dict, List
 
 
 if TYPE_CHECKING:
-    from pybmd.settings import CloudProjectsSetting, ProjectAttributes
+    from pybmd.settings import (
+        CloudProjectsSetting,
+        ProjectAttributes,
+        ProjectLibraryInfo,
+    )
 
 DatabaseList = List[Dict]
 
@@ -90,11 +94,20 @@ class ProjectManager(WrapperBase):
             project_name, str(file_path), with_stills_and_luts
         )
 
+    @requires_resolve_version(
+        deprecated_in="21.2.1",
+        moved_to="ProjectManager.get_current_project_library",
+        notes="Use get_current_project_library() instead",
+    )
     def get_current_database(self) -> dict:
         """Returns a dictionary (with keys DbType, DbName and optional IpAddress) corresponding to the current database connection
 
         Returns:
             dict: database infomation with keys DbType, DbName and optional IpAddress
+
+        Deprecated:
+            Deprecated since DaVinci Resolve 21.2.1, use
+            :meth:`get_current_project_library` instead.
         """
         return self._project_manager.GetCurrentDatabase()
 
@@ -102,8 +115,18 @@ class ProjectManager(WrapperBase):
         """Returns the current project"""
         return Project(project=self._project_manager.GetCurrentProject())
 
+    @requires_resolve_version(
+        deprecated_in="21.2.1",
+        moved_to="ProjectManager.get_project_library_list",
+        notes="Use get_project_library_list() instead",
+    )
     def get_database_list(self) -> DatabaseList:
-        """return database list"""
+        """return database list
+
+        Deprecated:
+            Deprecated since DaVinci Resolve 21.2.1, use
+            :meth:`get_project_library_list` instead.
+        """
         return self._project_manager.GetDatabaseList()
 
     def get_folder_list_in_current_folder(self) -> List[str]:
@@ -148,6 +171,11 @@ class ProjectManager(WrapperBase):
         """Saves the currently loaded project with its own name. Returns True if successful."""
         return self._project_manager.SaveProject()
 
+    @requires_resolve_version(
+        deprecated_in="21.2.1",
+        moved_to="ProjectManager.set_current_project_library",
+        notes="Use set_current_project_library() instead",
+    )
     def set_current_database(self, database_info: dict) -> bool:
         """Switches current database connection to the database specified by the keys below, and closes any open project.
 
@@ -156,6 +184,10 @@ class ProjectManager(WrapperBase):
 
         Returns:
             bool: True if database was set, False otherwise
+
+        Deprecated:
+            Deprecated since DaVinci Resolve 21.2.1, use
+            :meth:`set_current_project_library` instead.
         """
         return self._project_manager.SetCurrentDatabase(database_info)
 
@@ -296,6 +328,80 @@ class ProjectManager(WrapperBase):
             int: last modified time as an epoch timestamp
         """
         return self._project_manager.GetProjectLastModifiedTime(project_name)
+
+    ##############################################################################################################################
+    # Add at DR 21.2.1
+
+    @requires_resolve_version(added_in="21.2.1")
+    def get_current_project_library(self) -> "ProjectLibraryInfo | dict":
+        """Returns the current project library connection.
+
+        Replaces the deprecated :meth:`get_current_database`.
+
+        Returns:
+            ProjectLibraryInfo | dict: current project library info
+                (``ProjectLibraryType``, ``ProjectLibraryName`` and optional
+                ``IpAddress``), or an empty dict if nothing was returned
+
+        Raises:
+            APIVersionError: If Resolve version < 21.2.1
+
+        Version:
+            Added in DaVinci Resolve 21.2.1
+        """
+        from pybmd.settings import ProjectLibraryInfo
+
+        info = self._project_manager.GetCurrentProjectLibrary()
+        if not info:
+            return {}
+        return ProjectLibraryInfo(**info)
+
+    @requires_resolve_version(added_in="21.2.1")
+    def get_project_library_list(self) -> List["ProjectLibraryInfo"]:
+        """Returns all project libraries added to DaVinci Resolve.
+
+        Replaces the deprecated :meth:`get_database_list`.
+
+        Returns:
+            List[ProjectLibraryInfo]: all configured local, network and cloud
+                project libraries
+
+        Raises:
+            APIVersionError: If Resolve version < 21.2.1
+
+        Version:
+            Added in DaVinci Resolve 21.2.1
+        """
+        from pybmd.settings import ProjectLibraryInfo
+
+        libraries = self._project_manager.GetProjectLibraryList() or []
+        return [ProjectLibraryInfo(**lib) for lib in libraries]
+
+    @requires_resolve_version(added_in="21.2.1")
+    def set_current_project_library(
+        self, project_library_info: "ProjectLibraryInfo | dict"
+    ) -> bool:
+        """Switches the current project library connection and closes any open project.
+
+        Replaces the deprecated :meth:`set_current_database`.
+
+        Args:
+            project_library_info (ProjectLibraryInfo | dict): target library with
+                ``ProjectLibraryType`` (``"Local"``, ``"Network"`` or ``"Cloud"``),
+                ``ProjectLibraryName`` and optional ``IpAddress``
+
+        Returns:
+            bool: True if successful, False otherwise
+
+        Raises:
+            APIVersionError: If Resolve version < 21.2.1
+
+        Version:
+            Added in DaVinci Resolve 21.2.1
+        """
+        if not isinstance(project_library_info, dict):
+            project_library_info = project_library_info.model_dump(exclude_none=True)
+        return self._project_manager.SetCurrentProjectLibrary(project_library_info)
 
     # More function BELOW!
 

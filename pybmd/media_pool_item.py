@@ -1,10 +1,11 @@
 from enum import Enum
-from typing import TYPE_CHECKING, Any, Dict
+from typing import TYPE_CHECKING, Any, Dict, List
 from multimethod import multimethod
 
 from pybmd._wrapper_base import WrapperBase
 from pybmd.decorators import (
     minimum_resolve_version,
+    require_resolve_version_for_argument,
     requires_resolve_version,
     warn_deprecated_calling_convention,
 )
@@ -13,6 +14,7 @@ if TYPE_CHECKING:
     from pybmd.folder import Folder
     from pybmd.photo_album import PhotoAlbum
     from pybmd.settings import (
+        ClipPropertyOptions,
         ExportFrameOptions,
         ExportFrameResult,
         ExportThumbnailsOptions,
@@ -139,18 +141,30 @@ class MediaPoolItem(WrapperBase):
         return self._media_pool_item.GetClipColor()
 
     # TODO property_name as data class
-    def get_clip_property(self, property_name: str | None = None) -> str | dict:
-        """return clip property based on the property name.
+    def get_clip_property(
+        self,
+        property_name: str | None = None,
+        options: "ClipPropertyOptions | dict | None" = None,
+    ) -> str | dict:
+        """Returns clip property value(s).
 
         Args:
-            property_name (str, optional): clip property. Defaults to None.
+            property_name (str, optional): clip property key. Defaults to None.
+            options (ClipPropertyOptions | dict, optional): clip property query
+                options (e.g. ``ClipPropertyOptions(skipEmpty=True)`` to omit
+                properties with empty values). Needs DR 21.2.1+; only sent when
+                provided. Defaults to None.
 
         Returns:
-            str | dict: property value; if no property name is specified, a dict of all clip properties is returned.
+            str | dict: property value; if no property name is specified, a dict of
+                clip properties is returned.
+
+        Raises:
+            APIVersionError: If ``options`` is provided on Resolve < 21.2.1
 
         Deprecated:
             Passing 'property_name' is a deprecated calling convention since DaVinci
-            Resolve 21.1.0. Call without arguments and index into the returned dict.
+            Resolve 21.1.0. Call without 'property_name' and index into the returned dict.
         """
         if property_name is not None:
             warn_deprecated_calling_convention(
@@ -158,6 +172,13 @@ class MediaPoolItem(WrapperBase):
                 deprecated_in="21.1.0",
                 moved_to="get_clip_property() and index into the returned dict",
             )
+        if options is not None:
+            require_resolve_version_for_argument(
+                "MediaPoolItem.get_clip_property", "options", "21.2.1"
+            )
+            if not isinstance(options, dict):
+                options = options.model_dump(exclude_none=True)
+            return self._media_pool_item.GetClipProperty(property_name, options)
         return self._media_pool_item.GetClipProperty(property_name)
 
     def get_flag_list(self) -> list:
@@ -374,12 +395,19 @@ class MediaPoolItem(WrapperBase):
         return self._media_pool_item.TranscribeAudio(use_speaker_detection)
 
     @minimum_resolve_version("18.5.0")
-    def clear_transcription(self) -> bool:
+    def clear_transcription(self, clear_nested_clip_transcription: bool = False) -> bool:
         """Clears audio transcription of the MediaPoolItem.
+
+        Args:
+            clear_nested_clip_transcription (bool, optional): For a timeline item,
+                clears its nested-clip transcription instead. Only sent when True.
+                Defaults to False.
 
         Returns:
             bool: Returns True if successful; False otherwise.
         """
+        if clear_nested_clip_transcription:
+            return self._media_pool_item.ClearTranscription(True)
         return self._media_pool_item.ClearTranscription()
 
     ##############################################################################################################################
@@ -862,7 +890,7 @@ class MediaPoolItem(WrapperBase):
         Version:
             Added in DaVinci Resolve 21.2
         """
-        from pybmd.settings import ExportThumbnailsOptions as _Opts, ExportThumbnailsResult
+        from pybmd.settings import ExportThumbnailsResult
 
         resolved_frames = [
             f if isinstance(f, (int, dict)) else f.model_dump(exclude_none=True)

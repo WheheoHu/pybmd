@@ -1,9 +1,14 @@
 from pathlib import Path
-from typing import TYPE_CHECKING, List
+from typing import TYPE_CHECKING, List, Optional
+import warnings
 
 from multimethod import multimethod
 from pybmd._wrapper_base import WrapperBase
-from pybmd.decorators import requires_resolve_version
+from pybmd.decorators import (
+    require_resolve_version_for_argument,
+    requires_resolve_version,
+)
+from pybmd.error import APIDeprecationWarning
 from pybmd.folder import Folder
 from pybmd.media_pool_item import MediaPoolItem
 
@@ -11,12 +16,15 @@ from pybmd.timeline import Timeline
 from pybmd.timeline_item import TimelineItem
 
 from dataclasses import dataclass
-from dataclasses import asdict
 
 if TYPE_CHECKING:
     from pybmd.photo_album import PhotoAlbum
     from pybmd.photo_album_item import PhotoAlbumItem
-    from pybmd.settings import AudioSyncSetting, MulticamOptions
+    from pybmd.settings import (
+        AudioSyncSetting,
+        ImportTimelineOptions,
+        MulticamOptions,
+    )
 # TODO clip info for multi version compatible
 
 
@@ -86,13 +94,31 @@ class ImportClipInfo:
 
 @dataclass
 class TimelineImportOptions:
-    """TimelineImportOptions dataclass"""
+    """Legacy dataclass for ``MediaPool.import_timeline_from_file``.
 
-    timeline_name: str
-    import_source_clips: bool
-    source_clips_path: str
-    source_clips_folders: List[str]
-    interlace_pricessing: bool
+    Deprecated:
+        Use :class:`pybmd.settings.ImportTimelineOptions` instead.
+    """
+
+    timeline_name: str | None = None
+    import_source_clips: bool | None = None
+    source_clips_path: str | None = None
+    source_clips_folders: List[Folder] | List[str] | None = None
+    interlace_pricessing: bool | None = None
+    set_project_settings: bool | None = None
+
+    def to_dict(self) -> dict:
+        optional_keys = {
+            "timelineName": self.timeline_name,
+            "importSourceClips": self.import_source_clips,
+            "sourceClipsPath": self.source_clips_path,
+            "sourceClipsFolders": self.source_clips_folders,
+            "interlaceProcessing": self.interlace_pricessing,
+            "setProjectSettings": self.set_project_settings,
+        }
+        return {
+            key: value for key, value in optional_keys.items() if value is not None
+        }
 
 
 # def asdict_inside_list(list: list) -> list:
@@ -155,9 +181,28 @@ class MediaPool(WrapperBase):
         )
         return [TimelineItem(timeline_item) for timeline_item in temp_list]
 
-    def create_empty_timeline(self, name) -> Timeline:
-        """create empty timeline"""
-        return Timeline(self._media_pool.CreateEmptyTimeline(name))
+    def create_empty_timeline(
+        self, name: str, timecode: str | None = None
+    ) -> Optional[Timeline]:
+        """Adds a new empty timeline with the given name.
+
+        Args:
+            name (str): timeline name
+            timecode (str, optional): start timecode, e.g. ``"01:00:00:00"``.
+                Only sent when provided. Defaults to None.
+
+        Returns:
+            Timeline | None: the created timeline, or None if the timeline could
+                not be created (e.g. empty or conflicting name). Since DR 21.2.1 a
+                conflicting name no longer opens a modal dialog.
+        """
+        if timecode is None:
+            timeline = self._media_pool.CreateEmptyTimeline(name)
+        else:
+            timeline = self._media_pool.CreateEmptyTimeline(name, timecode)
+        if timeline is None:
+            return None
+        return Timeline(timeline)
 
     @multimethod
     @requires_resolve_version(
@@ -388,22 +433,66 @@ class MediaPool(WrapperBase):
         ]
 
     def import_timeline_from_file(
-        self, file_path: str, import_option: TimelineImportOptions
-    ) -> Timeline:
-        """create new timeline from file and import options
+        self,
+        file_path: str | Path,
+        import_option: "ImportTimelineOptions | TimelineImportOptions | dict | None" = None,
+    ) -> Optional[Timeline]:
+        """Creates a timeline from a file (AAF/EDL/XML/FCPXML/DRT/ADL/OTIO).
 
         Args:
-            file_path (str): timeline file path
-            import_option (TimelineImportOptions): timelineimportoptions object
+            file_path (str | Path): timeline file path
+            import_option (ImportTimelineOptions | TimelineImportOptions | dict, optional):
+                import options. Pass :class:`~pybmd.settings.ImportTimelineOptions`
+                or a camelCase dict; legacy :class:`TimelineImportOptions` is still
+                accepted with a deprecation warning. ``sourceClipsFolders`` entries
+                that are :class:`~pybmd.folder.Folder` instances are unwrapped
+                automatically. Defaults to None.
 
         Returns:
-            Timeline: timeline object
+            Timeline | None: created timeline object, or None if import failed
+
+        Raises:
+            APIVersionError: If ``setProjectSettings`` is provided on Resolve < 21.2.1
         """
-        return Timeline(
-            self._media_pool.ImportTimelineFromFile(
-                str(file_path), asdict(import_option)
+        if import_option is None:
+            timeline = self._media_pool.ImportTimelineFromFile(str(file_path))
+        else:
+            if isinstance(import_option, TimelineImportOptions):
+                warnings.warn(
+                    "TimelineImportOptions is deprecated; use "
+                    "pybmd.settings.ImportTimelineOptions instead",
+                    APIDeprecationWarning,
+                    stacklevel=2,
+                )
+                option_dict = import_option.to_dict()
+            elif isinstance(import_option, dict):
+                option_dict = dict(import_option)
+            else:
+                option_dict = import_option.model_dump(exclude_none=True)
+
+            if "setProjectSettings" in option_dict:
+                require_resolve_version_for_argument(
+                    "MediaPool.import_timeline_from_file",
+                    "setProjectSettings",
+                    "21.2.1",
+                )
+
+            if (
+                "sourceClipsFolders" in option_dict
+                and option_dict["sourceClipsFolders"] is not None
+            ):
+                option_dict["sourceClipsFolders"] = [
+                    folder._folder if isinstance(folder, Folder) else folder
+                    for folder in option_dict["sourceClipsFolders"]
+                ]
+
+            timeline = self._media_pool.ImportTimelineFromFile(
+                str(file_path), option_dict
             )
-        )
+
+        if timeline is None:
+            return None
+        return Timeline(timeline)
 
     def move_clips(self, clips: List[MediaPoolItem], target_folder: Folder) -> bool:
         """Moves specified clips to target Folder

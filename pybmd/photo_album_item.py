@@ -1,6 +1,8 @@
 from dataclasses import asdict
 from typing import TYPE_CHECKING, Dict, List, Optional
 
+from pydantic import BaseModel
+
 from pybmd._wrapper_base import WrapperBase
 from pybmd.color_group import ColorGroup
 from pybmd.decorators import requires_resolve_version
@@ -12,6 +14,7 @@ from pybmd.media_pool_item import MediaPoolItem
 if TYPE_CHECKING:
     from pybmd.export_type import LUT_Export_Type
     from pybmd.settings import (
+        CDL,
         ExportFrameOptions,
         ExportFrameResult,
         PhotoAlbumItemProperties,
@@ -345,12 +348,12 @@ class PhotoAlbumItem(WrapperBase):
         return self._photo_album_item.DeleteVersionByName(version_name)
 
     @requires_resolve_version(added_in="21.1.2")
-    def set_cdl(self, cdl_map: "CDL_Map | dict") -> bool:
+    def set_cdl(self, cdl_map: "CDL | CDL_Map | dict") -> bool:
         """Sets CDL values on a node.
 
         Args:
-            cdl_map (CDL_Map | dict): ``NodeIndex``, ``Slope``, ``Offset``, ``Power`` and
-                ``Saturation``
+            cdl_map (CDL | CDL_Map | dict): ``NodeIndex``, ``Slope``, ``Offset``,
+                ``Power`` and ``Saturation``
 
         Returns:
             bool: True if successful, False otherwise
@@ -358,8 +361,102 @@ class PhotoAlbumItem(WrapperBase):
         Version:
             Added in DaVinci Resolve 21.1.2
         """
-        cdl_dict = cdl_map if isinstance(cdl_map, dict) else asdict(cdl_map)
+        if isinstance(cdl_map, dict):
+            cdl_dict = cdl_map
+        elif isinstance(cdl_map, BaseModel):
+            cdl_dict = cdl_map.model_dump(exclude_none=True)
+        else:
+            cdl_dict = asdict(cdl_map)
         return self._photo_album_item.SetCDL(cdl_dict)
+
+    @requires_resolve_version(added_in="21.2")
+    def get_cdl(self, node_index: int) -> "CDL | dict":
+        """Returns the ASC CDL equivalent of the primaries of the node at ``node_index``.
+
+        Args:
+            node_index (int): 1 <= node_index <= total number of nodes
+
+        Returns:
+            CDL | dict: CDL values for the node, or an empty dict if nothing was returned
+
+        Raises:
+            APIVersionError: If Resolve version < 21.2
+
+        Version:
+            Added in DaVinci Resolve 21.2
+        """
+        from pybmd.settings import CDL
+
+        result = self._photo_album_item.GetCDL(node_index)
+        if not result:
+            return {}
+        return CDL(**result)
+
+    @requires_resolve_version(added_in="21.2")
+    def apply_auto_color(self) -> bool:
+        """Analyses the photo and applies automatic balance and grade.
+
+        Replaces the grade of a previous call and clears legacy auto color values.
+
+        Returns:
+            bool: True if successful, False otherwise
+
+        Raises:
+            APIVersionError: If Resolve version < 21.2
+
+        Version:
+            Added in DaVinci Resolve 21.2
+        """
+        return self._photo_album_item.ApplyAutoColor()
+
+    @requires_resolve_version(added_in="21.2")
+    def set_auto_color_enabled(self, enabled: bool) -> bool:
+        """Enables or disables the grade applied by a previous :meth:`apply_auto_color`.
+
+        Args:
+            enabled (bool): True to enable, False to disable
+
+        Returns:
+            bool: True if successful, False otherwise
+
+        Raises:
+            APIVersionError: If Resolve version < 21.2
+
+        Version:
+            Added in DaVinci Resolve 21.2
+        """
+        return self._photo_album_item.SetAutoColorEnabled(enabled)
+
+    @requires_resolve_version(added_in="21.2")
+    def get_auto_color_enabled(self) -> Optional[bool]:
+        """Returns whether auto color is applied and enabled.
+
+        Returns:
+            bool | None: True if enabled, False if disabled, None if no auto color
+                has been applied
+
+        Raises:
+            APIVersionError: If Resolve version < 21.2
+
+        Version:
+            Added in DaVinci Resolve 21.2
+        """
+        return self._photo_album_item.GetAutoColorEnabled()
+
+    @requires_resolve_version(added_in="21.2")
+    def clear_auto_color(self) -> bool:
+        """Discards auto-color grades on the photo.
+
+        Returns:
+            bool: True if successful, False otherwise
+
+        Raises:
+            APIVersionError: If Resolve version < 21.2
+
+        Version:
+            Added in DaVinci Resolve 21.2
+        """
+        return self._photo_album_item.ClearAutoColor()
 
     @requires_resolve_version(added_in="21.1.2")
     def get_node_graph(self, layer_index: Optional[int] = None) -> Graph:

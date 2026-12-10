@@ -257,3 +257,24 @@ class Graph(WrapperBase):
             Added in DaVinci Resolve 21.1.2
         """
         return self._graph.SetNodeColor(node_index, color_name)
+
+    ##############################################################################################################
+    # Add at DR 21.2
+
+    @requires_resolve_version(added_in="21.2")
+    def get_node_enabled(self, node_index: int) -> bool:
+        """Returns whether the node at ``node_index`` is enabled.
+
+        Args:
+            node_index (int): 1 <= node_index <= get_num_nodes()
+
+        Returns:
+            bool: True if the node is enabled, False otherwise
+
+        Raises:
+            APIVersionError: If Resolve version < 21.2
+
+        Version:
+            Added in DaVinci Resolve 21.2
+        """
+        return self._graph.GetNodeEnabled(node_index)

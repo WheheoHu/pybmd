@@ -238,3 +238,24 @@ class Folder(WrapperBase):
         if parent_folder is None:
             return None
         return Folder(parent_folder)
+
+    ###########################################################################
+    # Add at DR 21.2.1
+
+    @requires_resolve_version(added_in="21.2.1")
+    def set_name(self, name: str) -> bool:
+        """Sets the media pool folder name if valid and the folder is not locked.
+
+        Args:
+            name (str): new folder name
+
+        Returns:
+            bool: True if successful, False otherwise
+
+        Raises:
+            APIVersionError: If Resolve version < 21.2.1
+
+        Version:
+            Added in DaVinci Resolve 21.2.1
+        """
+        return self._folder.SetName(name)

@@ -6,15 +6,19 @@ if TYPE_CHECKING:
     from pybmd.export_type import LUT_Export_Type
     from pybmd.settings import (
         AudioLevelsInfo,
+        CDL,
         CopyAttributesOptions,
         ExportFrameOptions,
         ExportFrameResult,
+        ExportThumbnailsOptions,
+        ExportThumbnailsResult,
         FadeInfo,
         FlattenMulticamGradeOption,
         OutputBlanking,
         RemoveSilenceOptions,
         SmartSwitchSettings,
         SpeedOptions,
+        ThumbnailFrame,
         TimelineItemPosition,
         TimelineItemProperties,
         TransitionOptions,
@@ -262,7 +266,13 @@ class TimelineItem(WrapperBase):
 
     def get_left_offset(self, subframe_precision: bool = False) -> int | float:
         ### Change at 19.0.2
-        """Returns the maximum extension by frame for clip from left side."""
+        """Returns the maximum extension by frame for clip from left side.
+
+        Note:
+            Since DaVinci Resolve 21.2.1, only supported for media-backed items;
+            use :meth:`get_start` / :meth:`get_end` for non-media-backed items
+            such as Fusion compositions, generators and adjustment clips.
+        """
         return self._timeline_item.GetLeftOffset(subframe_precision)
 
     def get_marker_by_custom_data(self, custom_data: str) -> dict:
@@ -321,7 +331,13 @@ class TimelineItem(WrapperBase):
 
     def get_right_offset(self, subframe_precision: bool = False) -> int | float:
         ### Change at 19.0.2
-        """Returns the maximum extension by frame for clip from right side."""
+        """Returns the maximum extension by frame for clip from right side.
+
+        Note:
+            Since DaVinci Resolve 21.2.1, only supported for media-backed items;
+            use :meth:`get_start` / :meth:`get_end` for non-media-backed items
+            such as Fusion compositions, generators and adjustment clips.
+        """
         return self._timeline_item.GetRightOffset(subframe_precision)
 
     def get_selected_take_index(self) -> int:
@@ -411,19 +427,24 @@ class TimelineItem(WrapperBase):
         """Selects a take by index, 1 <= idx <= number of takes."""
         return self._timeline_item.SelectTakeByIndex(index)
 
-    def set_cdl(self, cdl_map: "CDL_Map | dict") -> bool:
+    def set_cdl(self, cdl_map: "CDL | CDL_Map | dict") -> bool:
         """Sets the color correction lookup (CDL) for the timeline item.
 
         Args:
-            cdl_map (CDL_Map | dict): ``NodeIndex``, ``Slope``, ``Offset``, ``Power`` and
-                ``Saturation``
+            cdl_map (CDL | CDL_Map | dict): ``NodeIndex``, ``Slope``, ``Offset``,
+                ``Power`` and ``Saturation``
 
         Returns:
             bool: True if successful, False otherwise
         """
         # The API is SetCDL. pybmd used to call SetCdl, which does not exist, so this
         # method raised "'NoneType' object is not callable".
-        cdl_dict = cdl_map if isinstance(cdl_map, dict) else asdict(cdl_map)
+        if isinstance(cdl_map, dict):
+            cdl_dict = cdl_map
+        elif isinstance(cdl_map, CDL_Map):
+            cdl_dict = asdict(cdl_map)
+        else:
+            cdl_dict = cdl_map.model_dump(exclude_none=True)
         return self._timeline_item.SetCDL(cdl_dict)
 
     def set_clip_color(self, color_name: str) -> bool:
@@ -1194,6 +1215,11 @@ class TimelineItem(WrapperBase):
         """Moves the item's start edit point so that ``offset`` frames of media remain
         available before it (the value :meth:`get_left_offset` then returns).
 
+        Note:
+            Since DaVinci Resolve 21.2.1, only supported for media-backed items;
+            fails for Fusion compositions, generators and adjustment clips. Use
+            :meth:`set_start` / :meth:`set_end` to resize non-media-backed items.
+
         Args:
             offset (float): media frames to leave available on the left side
             subframe_precision (bool, optional): Allow fractional offsets for audio clips
@@ -1224,6 +1250,11 @@ class TimelineItem(WrapperBase):
     ) -> bool:
         """Moves the item's end edit point so that ``offset`` frames of media remain
         available after it (the value :meth:`get_right_offset` then returns).
+
+        Note:
+            Since DaVinci Resolve 21.2.1, only supported for media-backed items;
+            fails for Fusion compositions, generators and adjustment clips. Use
+            :meth:`set_start` / :meth:`set_end` to resize non-media-backed items.
 
         Args:
             offset (float): media frames to leave available on the right side
@@ -1478,3 +1509,237 @@ class TimelineItem(WrapperBase):
         if not isinstance(remove_silence_options, dict):
             remove_silence_options = remove_silence_options.model_dump(exclude_none=True)
         return self._timeline_item.RippleDeleteSilence(remove_silence_options)
+
+    ##############################################################################################################################
+    # Add at DR 21.2
+
+    @requires_resolve_version(added_in="21.2")
+    def export_thumbnails(
+        self,
+        frames: "List[int | ThumbnailFrame | dict]",
+        export_thumbnails_options: "ExportThumbnailsOptions | dict | None" = None,
+    ) -> "ExportThumbnailsResult | dict":
+        """Renders the given frames into a single composited grid image.
+
+        Each entry in ``frames`` is a 0-based offset from the start of the item. Pass a
+        :class:`~pybmd.settings.ThumbnailFrame` instead of a bare ``int`` to set a
+        custom cell label.
+
+        Args:
+            frames (List[int | ThumbnailFrame | dict]): frames to include in the grid,
+                in display order
+            export_thumbnails_options (ExportThumbnailsOptions | dict, optional):
+                output options. Returns a base64-encoded JPEG sheet when omitted.
+                Defaults to None.
+
+        Returns:
+            ExportThumbnailsResult | dict: the composited sheet result, an empty dict
+                if nothing was returned. Use
+                ``ExportThumbnailsResult.decode_data()`` for the image bytes.
+
+        Raises:
+            APIVersionError: If Resolve version < 21.2
+
+        Version:
+            Added in DaVinci Resolve 21.2
+        """
+        from pybmd.settings import ExportThumbnailsResult
+
+        resolved_frames = [
+            f if isinstance(f, (int, dict)) else f.model_dump(exclude_none=True)
+            for f in frames
+        ]
+        if export_thumbnails_options is None:
+            result = self._timeline_item.ExportThumbnails(resolved_frames)
+        else:
+            if not isinstance(export_thumbnails_options, dict):
+                export_thumbnails_options = export_thumbnails_options.model_dump(
+                    exclude_none=True
+                )
+            result = self._timeline_item.ExportThumbnails(
+                resolved_frames, export_thumbnails_options
+            )
+        if not result:
+            return {}
+        return ExportThumbnailsResult(**result)
+
+    @requires_resolve_version(added_in="21.2")
+    def get_cdl(self, node_index: int) -> "CDL | dict":
+        """Returns the ASC CDL equivalent of the primaries of the node at ``node_index``.
+
+        Args:
+            node_index (int): 1 <= node_index <= total number of nodes
+
+        Returns:
+            CDL | dict: CDL values for the node, or an empty dict if nothing was returned
+
+        Raises:
+            APIVersionError: If Resolve version < 21.2
+
+        Version:
+            Added in DaVinci Resolve 21.2
+        """
+        from pybmd.settings import CDL
+
+        result = self._timeline_item.GetCDL(node_index)
+        if not result:
+            return {}
+        return CDL(**result)
+
+    @requires_resolve_version(added_in="21.2")
+    def apply_auto_color(self) -> bool:
+        """Analyses the clip and applies automatic balance and grade.
+
+        Uses the frame at the playhead, or the clip's first frame when it is not the
+        current item. Replaces any previous auto-color grade and clears legacy auto
+        color values.
+
+        Returns:
+            bool: True if successful, False otherwise
+
+        Raises:
+            APIVersionError: If Resolve version < 21.2
+
+        Version:
+            Added in DaVinci Resolve 21.2
+        """
+        return self._timeline_item.ApplyAutoColor()
+
+    @requires_resolve_version(added_in="21.2")
+    def set_auto_color_enabled(self, enabled: bool) -> bool:
+        """Enables or disables the grade applied by a previous :meth:`apply_auto_color`.
+
+        Args:
+            enabled (bool): True to enable, False to disable
+
+        Returns:
+            bool: True if successful, False otherwise
+
+        Raises:
+            APIVersionError: If Resolve version < 21.2
+
+        Version:
+            Added in DaVinci Resolve 21.2
+        """
+        return self._timeline_item.SetAutoColorEnabled(enabled)
+
+    @requires_resolve_version(added_in="21.2")
+    def get_auto_color_enabled(self) -> Optional[bool]:
+        """Returns whether auto color is applied and enabled.
+
+        Returns:
+            bool | None: True if enabled, False if disabled, None if no auto color
+                has been applied
+
+        Raises:
+            APIVersionError: If Resolve version < 21.2
+
+        Version:
+            Added in DaVinci Resolve 21.2
+        """
+        return self._timeline_item.GetAutoColorEnabled()
+
+    @requires_resolve_version(added_in="21.2")
+    def clear_auto_color(self) -> bool:
+        """Discards auto-color grades on the clip.
+
+        Returns:
+            bool: True if successful, False otherwise
+
+        Raises:
+            APIVersionError: If Resolve version < 21.2
+
+        Version:
+            Added in DaVinci Resolve 21.2
+        """
+        return self._timeline_item.ClearAutoColor()
+
+    ##############################################################################################################################
+    # Add at DR 21.2.1
+
+    @requires_resolve_version(added_in="21.2.1")
+    def set_start(
+        self,
+        start_frame: float,
+        subframe_precision: bool = False,
+        update_linked_items: bool = True,
+    ) -> bool:
+        """Trims or extends the item's start to the given timeline frame.
+
+        Works for all timeline items including non-media-backed items (Fusion
+        compositions, generators, adjustment clips). Extending over adjacent items
+        overwrites them.
+
+        Args:
+            start_frame (float): target start frame on the timeline
+            subframe_precision (bool, optional): Allow fractional frames; otherwise
+                aligned to whole frames. Defaults to False.
+            update_linked_items (bool, optional): Adjust linked items too.
+                Defaults to True.
+
+        Returns:
+            bool: True if successful, False otherwise
+
+        Raises:
+            APIVersionError: If Resolve version < 21.2.1
+
+        Version:
+            Added in DaVinci Resolve 21.2.1
+        """
+        return self._timeline_item.SetStart(
+            start_frame, subframe_precision, update_linked_items
+        )
+
+    @requires_resolve_version(added_in="21.2.1")
+    def set_end(
+        self,
+        end_frame: float,
+        subframe_precision: bool = False,
+        update_linked_items: bool = True,
+    ) -> bool:
+        """Trims or extends the item's end to the given timeline frame.
+
+        Works for all timeline items including non-media-backed items (Fusion
+        compositions, generators, adjustment clips). Extending over adjacent items
+        overwrites them.
+
+        Args:
+            end_frame (float): target end frame on the timeline
+            subframe_precision (bool, optional): Allow fractional frames; otherwise
+                aligned to whole frames. Defaults to False.
+            update_linked_items (bool, optional): Adjust linked items too.
+                Defaults to True.
+
+        Returns:
+            bool: True if successful, False otherwise
+
+        Raises:
+            APIVersionError: If Resolve version < 21.2.1
+
+        Version:
+            Added in DaVinci Resolve 21.2.1
+        """
+        return self._timeline_item.SetEnd(
+            end_frame, subframe_precision, update_linked_items
+        )
+
+    @requires_resolve_version(added_in="21.2.1")
+    def decompose_in_place(self, decompose_linked_items: bool = False) -> bool:
+        """Decomposes a compound clip in place, replacing it with its underlying clips.
+
+        Mirrors the "Decompose in Place" UI action.
+
+        Args:
+            decompose_linked_items (bool, optional): Also decompose linked items.
+                Defaults to False.
+
+        Returns:
+            bool: True if successful, False otherwise
+
+        Raises:
+            APIVersionError: If Resolve version < 21.2.1
+
+        Version:
+            Added in DaVinci Resolve 21.2.1
+        """
+        return self._timeline_item.DecomposeInPlace(decompose_linked_items)

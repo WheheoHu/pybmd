@@ -1,5 +1,101 @@
 # Change Log for PyBMD
 
+# 2026.6.0
+## Breaking Changes
+- `Project.get_render_job_list()` now returns `List[RenderJobInfo]` Pydantic models
+  instead of raw `dict`s (including the DR 21.2.1 fields `RemoteWorkstation`,
+  `RenderAtSourceResolution`, `DisableSizingAndBlankingOutput`, and `FlatPass`).
+  Access fields as attributes (e.g. `job.JobId`) instead of dictionary keys.
+
+## API
+### Changes for DaVinci Resolve 21.2.1
+
+### ProjectManager
+- Add `get_current_project_library()`, `get_project_library_list()`, and
+  `set_current_project_library(project_library_info)` using `ProjectLibraryInfo`
+  for local, network, and cloud libraries (DR 21.2.1)
+- Mark `get_current_database()`, `get_database_list()`, and
+  `set_current_database()` as deprecated since DR 21.2.1 (emits
+  `APIDeprecationWarning` on Resolve 21.2.1+)
+
+### Project
+- Add remote rendering methods: `get_remote_rendering_workstations()`,
+  `get_render_job_remote_workstation(job_id)`, and
+  `set_render_job_remote_workstation(job_id, hostname)` (DR 21.2.1)
+- Update `get_render_job_list()` to return `List[RenderJobInfo]` models
+- Add `get_timeline_from_unique_id(unique_id)` (in the DR 21.2.1 `.pyi` reference;
+  introducing version undocumented, so no version check)
+
+### MediaPool
+- Update `import_timeline_from_file(file_path, import_option=None)` to accept the new
+  camelCase Pydantic model `ImportTimelineOptions` (including DR 21.2.1's
+  `setProjectSettings` option), a raw `dict`, `None`, or the deprecated legacy
+  `TimelineImportOptions` dataclass (which now emits `APIDeprecationWarning` and maps
+  to the proper Resolve camelCase keys). `Folder` instances in `sourceClipsFolders`
+  are unwrapped automatically, and `None` is returned on failure
+- Update `create_empty_timeline(name, timecode=None)` with optional `timecode`
+  argument and `Timeline | None` return (DR 21.2.1 no longer opens a modal dialog
+  on conflicting timeline names)
+
+### Folder
+- Add `set_name(name)` — Renames the media pool folder (DR 21.2.1)
+
+### MediaPoolItem
+- Update `get_clip_property(property_name=None, options=None)` to accept
+  `ClipPropertyOptions | dict` (e.g. `ClipPropertyOptions(skipEmpty=True)` to omit
+  empty-valued properties; raises `APIVersionError` on Resolve < 21.2.1)
+- Update `clear_transcription(clear_nested_clip_transcription=False)` with optional
+  `clear_nested_clip_transcription` argument (only sent when True)
+
+### Timeline
+- Add `get_items_by_unique_ids(unique_ids)` — Returns matching `TimelineItem | None`
+  entries in input order (in the DR 21.2.1 `.pyi` reference; introducing version
+  undocumented, so no version check)
+- Update `get_selected_clips()` docstring (DR 21.2.1 also returns selected transitions)
+
+### TimelineItem
+- Add `set_start(start_frame, subframe_precision=False, update_linked_items=True)` and
+  `set_end(end_frame, subframe_precision=False, update_linked_items=True)` — Trim or
+  extend any timeline item, including non-media-backed items (DR 21.2.1)
+- Add `decompose_in_place(decompose_linked_items=False)` — Decomposes a compound clip
+  in place (DR 21.2.1)
+- Add `export_thumbnails(frames, export_thumbnails_options=None)` — Completes DR 21.2
+  thumbnail grid export coverage
+- Add `get_cdl(node_index)` returning `CDL`, and update `set_cdl()` to accept
+  `CDL | CDL_Map | dict` (DR 21.2)
+- Add Auto Color methods: `apply_auto_color()`, `set_auto_color_enabled(enabled)`,
+  `get_auto_color_enabled()`, and `clear_auto_color()` (DR 21.2)
+- Document DR 21.2.1 behavior of `get_left_offset()` / `get_right_offset()` /
+  `set_left_offset()` / `set_right_offset()` on non-media-backed items
+
+### PhotoAlbumItem
+- Add `get_cdl(node_index)` returning `CDL`, and update `set_cdl()` to accept
+  `CDL | CDL_Map | dict` (DR 21.2)
+- Add Auto Color methods: `apply_auto_color()`, `set_auto_color_enabled(enabled)`,
+  `get_auto_color_enabled()`, and `clear_auto_color()` (DR 21.2)
+
+### Graph
+- Add `get_node_enabled(node_index)` — Returns whether the node is enabled (DR 21.2)
+
+### settings module & type stubs
+- Add enum `FlatPass` (`OFF`, `WITH_CLIP_SETTINGS`, `ALWAYS_ON`) (DR 21.2.1)
+- Add `RenderSetting` fields `RenderAtSourceResolution`,
+  `DisableSizingAndBlankingOutput`, and `FlatPass` (DR 21.2.1), plus
+  `UseUniqueFilenames` and `AudioFormat`
+- Add models: `ProjectLibraryInfo`, `ClipPropertyOptions`, `ImportTimelineOptions`,
+  `RenderJobInfo`, and `CDL`
+- Update `ExportFrameOptions` with DR 21.2 fields `quality`, `roiX`, `roiY`,
+  `roiWidth`, and `roiHeight`; update `ExportFrameResult` with `width` and `height`
+- Add `FLAT_PASS_*` and remaining historical Resolve constants to `ResolveObject` in
+  `_resolve_types.py`
+
+## Fixes
+- Fix `MediaPool.import_timeline_from_file()` passing snake_case dataclass keys
+  (including the misspelt `interlace_pricessing`) to Resolve instead of camelCase
+  keys, and unwrapping `Folder` objects in `sourceClipsFolders`
+- Fix missing `List` import in `pybmd/media_pool_item.py` and unused local imports in
+  `export_thumbnails()`
+
 # 2026.5.0
 ## API
 ### Changes for DaVinci Resolve 21.2
