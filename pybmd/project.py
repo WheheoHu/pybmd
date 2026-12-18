@@ -245,7 +245,7 @@ class Project(WrapperBase):
     @requires_resolve_version(
         deprecated_in="21.1.0",
         moved_to="Project.set_settings",
-        notes='Use set_settings({setting_name: setting_value}) instead',
+        notes="Use set_settings({setting_name: setting_value}) instead",
     )
     def set_setting(self, setting_name: str, setting_value: str):
         """Sets value of project setting (indicated by setting_name, string).

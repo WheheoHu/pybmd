@@ -3,6 +3,7 @@ from dataclasses import asdict
 from typing import Dict, List, Optional, Tuple, TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from pybmd.compound_clip import CompoundClip
     from pybmd.export_type import LUT_Export_Type
     from pybmd.settings import (
         AudioLevelsInfo,
@@ -14,6 +15,8 @@ if TYPE_CHECKING:
         ExportThumbnailsResult,
         FadeInfo,
         FlattenMulticamGradeOption,
+        MarkerColorName,
+        MarkerInfo,
         OutputBlanking,
         RemoveSilenceOptions,
         SmartSwitchSettings,
@@ -73,12 +76,20 @@ class TimelineItem(WrapperBase):
     def __repr__(self) -> str:
         return f"Timeline Item: {self.get_name()}"
 
-    def get_markers(self) -> dict:
-        """Returns a dict (frameId -> {information}) of all markers and dicts with their information.
-        Example: a value of {96.0: {'color': 'Green', 'duration': 1.0, 'note': '', 'name': 'Marker 1', 'customData': ''}, ...}
-        indicates a single green marker at clip offset 96
+    def get_markers(self) -> Dict[int, "MarkerInfo"]:
+        """Returns a dict (frameId -> MarkerInfo) of all markers on the timeline item.
+
+        Note:
+            Since DaVinci Resolve 21.2.2, marker functions use clip-relative frames on
+            stills, single-frame clips, and adjustment clips.
+
+        Returns:
+            Dict[int, MarkerInfo]: mapping of integer frame offset to :class:`~pybmd.settings.MarkerInfo`
         """
-        return self._timeline_item.GetMarkers()
+        from pybmd.settings import MarkerInfo
+
+        markers = self._timeline_item.GetMarkers() or {}
+        return {int(frame_id): MarkerInfo(**info) for frame_id, info in markers.items()}
 
     def add_flag(self, color: str) -> bool:
         """Adds a flag with given color (string)."""
@@ -91,25 +102,32 @@ class TimelineItem(WrapperBase):
     def add_marker(
         self,
         frame_id: int,
-        color: str,
+        color: "MarkerColorName | str",
         name: str,
         note: str,
         duration: int,
-        custom_data: str,
+        custom_data: Optional[str] = None,
     ) -> bool:
         """Creates a new marker at given frameId position and with given marker information.
 
+        Note:
+            Since DaVinci Resolve 21.2.2, marker functions use clip-relative frames on
+            stills, single-frame clips, and adjustment clips.
+
         Args:
             frame_id (int): frame position of the marker
-            color (str): color of the marker
+            color (MarkerColorName | str): color of the marker
             name (str): name of the marker
             note (str): note of the marker
-            duration (int): duration of the marker,count by frames.
-            custom_data (str): custom data of the marker helps to attach user specific data to the marker.
+            duration (int): duration of the marker, count by frames.
+            custom_data (str, optional): optional custom data attached to the marker.
+                Defaults to None.
 
         Returns:
             bool: True if successful, False otherwise.
         """
+        if custom_data is None:
+            return self._timeline_item.AddMarker(frame_id, color, name, note, duration)
         return self._timeline_item.AddMarker(
             frame_id, color, name, note, duration, custom_data
         )
@@ -180,6 +198,14 @@ class TimelineItem(WrapperBase):
         """
         # The API is DeleteMarkersByColor. pybmd used to call DeleteMarkerByColor,
         # which does not exist, so this method raised "'NoneType' object is not callable".
+        return self._timeline_item.DeleteMarkersByColor(color)
+
+    def delete_markers_by_color(self, color: str) -> bool:
+        """Delete all markers of the specified color from the timeline item.
+
+        Alias for :meth:`delete_marker_by_color` matching Resolve's
+        ``DeleteMarkersByColor`` name. ``"All"`` deletes all markers.
+        """
         return self._timeline_item.DeleteMarkersByColor(color)
 
     def update_marker_custom_data(self, frame_id: int, custom_data: str) -> bool:
@@ -275,9 +301,18 @@ class TimelineItem(WrapperBase):
         """
         return self._timeline_item.GetLeftOffset(subframe_precision)
 
-    def get_marker_by_custom_data(self, custom_data: str) -> dict:
-        """Returns marker {information} for the first matching marker with specified customData."""
-        return self._timeline_item.GetMarkerByCustomData(custom_data)
+    def get_marker_by_custom_data(self, custom_data: str) -> Optional["MarkerInfo"]:
+        """Returns marker info for the first matching marker with specified customData.
+
+        Returns:
+            MarkerInfo | None: matching marker info, or None if not found
+        """
+        from pybmd.settings import MarkerInfo
+
+        info = self._timeline_item.GetMarkerByCustomData(custom_data)
+        if not info:
+            return None
+        return MarkerInfo(**info)
 
     def get_marker_custom_data(self, frame_id: int) -> str:
         """Returns customData string for the marker at given frameId position."""
@@ -514,6 +549,10 @@ class TimelineItem(WrapperBase):
     @minimum_resolve_version("18.5.0")
     def set_clip_enabled(self, bool_value: bool) -> bool:
         """Sets clip enabled based on argument.
+
+        Note:
+            Since DaVinci Resolve 21.2.2, this also works for items inside a compound
+            clip that is not open in a timeline view.
 
         Args:
             bool_value (bool): Sets clip enabled based on argument.
@@ -1374,7 +1413,9 @@ class TimelineItem(WrapperBase):
         Version:
             Added in DaVinci Resolve 21.1.2
         """
-        return [Effect(effect) for effect in self._timeline_item.GetEffects(category) or []]
+        return [
+            Effect(effect) for effect in self._timeline_item.GetEffects(category) or []
+        ]
 
     @requires_resolve_version(added_in="21.1.2")
     def delete_effects(self, effects: List[Effect]) -> bool:
@@ -1423,7 +1464,9 @@ class TimelineItem(WrapperBase):
             result = self._timeline_item.ExportFrame(frame_offset)
         else:
             if not isinstance(export_frame_options, dict):
-                export_frame_options = export_frame_options.model_dump(exclude_none=True)
+                export_frame_options = export_frame_options.model_dump(
+                    exclude_none=True
+                )
             result = self._timeline_item.ExportFrame(frame_offset, export_frame_options)
         if not result:
             return {}
@@ -1507,7 +1550,9 @@ class TimelineItem(WrapperBase):
         if remove_silence_options is None:
             return self._timeline_item.RippleDeleteSilence()
         if not isinstance(remove_silence_options, dict):
-            remove_silence_options = remove_silence_options.model_dump(exclude_none=True)
+            remove_silence_options = remove_silence_options.model_dump(
+                exclude_none=True
+            )
         return self._timeline_item.RippleDeleteSilence(remove_silence_options)
 
     ##############################################################################################################################
@@ -1743,3 +1788,28 @@ class TimelineItem(WrapperBase):
             Added in DaVinci Resolve 21.2.1
         """
         return self._timeline_item.DecomposeInPlace(decompose_linked_items)
+
+    ##############################################################################################################################
+    # Add at DR 21.2.2
+
+    @requires_resolve_version(added_in="21.2.2")
+    def get_compound_clip(self) -> Optional["CompoundClip"]:
+        """Returns the :class:`~pybmd.compound_clip.CompoundClip` exposing the inner
+        tracks and items if this timeline item is a compound clip.
+
+        Returns:
+            CompoundClip | None: the compound clip object, or None if this item is not
+                a compound clip
+
+        Raises:
+            APIVersionError: If Resolve version < 21.2.2
+
+        Version:
+            Added in DaVinci Resolve 21.2.2
+        """
+        from pybmd.compound_clip import CompoundClip
+
+        compound_clip = self._timeline_item.GetCompoundClip()
+        if compound_clip is None:
+            return None
+        return CompoundClip(compound_clip)

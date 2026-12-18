@@ -44,6 +44,7 @@ The library follows a modular design mirroring DaVinci Resolve's object hierarch
 - `media_pool.py` & `media_pool_item.py`: Media management and clip properties
 - `media_storage.py`: File system and storage operations
 - `timeline.py` & `timeline_item.py`: Timeline and clip editing operations
+- `compound_clip.py`: Compound clip inner tracks, items, markers, and editing operations
 - `folder.py`: Media bin/folder organization
 
 **Specialized Modules**:
@@ -70,7 +71,7 @@ The project dynamically loads DaVinci Resolve's fusionscript library from:
 
 ### Version Compatibility
 
-The library supports DaVinci Resolve 18.6+ through 21.2.1 and tracks API changes across versions. See `CHANGELOG.md` for version-specific feature additions and the evolution from DR 18.6 through 21.2.1.
+The library supports DaVinci Resolve 18.6+ through 21.2.2 and tracks API changes across versions. See `CHANGELOG.md` for version-specific feature additions and the evolution from DR 18.6 through 21.2.2.
 
 ## Important Notes
 

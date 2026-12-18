@@ -16,7 +16,12 @@ from pybmd.version_registry import VersionRegistry
 from pybmd.decorators import minimum_resolve_version
 
 if TYPE_CHECKING:
-    from pybmd.settings import EffectInfo, EncryptDCTLOptions, ExtrasPackageInfo, KeyframeMode
+    from pybmd.settings import (
+        EffectInfo,
+        EncryptDCTLOptions,
+        ExtrasPackageInfo,
+        KeyframeMode,
+    )
 
 from . import _init_bmd
 
@@ -556,7 +561,9 @@ class Resolve:
         )
 
     @minimum_resolve_version("21.0.3")
-    def export_user_preferences_preset(self, preset_name: str, export_path: str) -> bool:
+    def export_user_preferences_preset(
+        self, preset_name: str, export_path: str
+    ) -> bool:
         """Exports the user preferences preset named preset_name to export_path.
 
         Args:

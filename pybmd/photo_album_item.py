@@ -559,7 +559,10 @@ class PhotoAlbumItem(WrapperBase):
         Version:
             Added in DaVinci Resolve 21.1.2
         """
-        return [Effect(effect) for effect in self._photo_album_item.GetEffects(category) or []]
+        return [
+            Effect(effect)
+            for effect in self._photo_album_item.GetEffects(category) or []
+        ]
 
     @requires_resolve_version(added_in="21.1.2")
     def delete_effects(self, effects: List[Effect]) -> bool:
@@ -568,7 +571,9 @@ class PhotoAlbumItem(WrapperBase):
         Version:
             Added in DaVinci Resolve 21.1.2
         """
-        return self._photo_album_item.DeleteEffects([effect._effect for effect in effects])
+        return self._photo_album_item.DeleteEffects(
+            [effect._effect for effect in effects]
+        )
 
     # --- Export and properties ---
 
@@ -595,7 +600,9 @@ class PhotoAlbumItem(WrapperBase):
             result = self._photo_album_item.ExportFrame()
         else:
             if not isinstance(export_frame_options, dict):
-                export_frame_options = export_frame_options.model_dump(exclude_none=True)
+                export_frame_options = export_frame_options.model_dump(
+                    exclude_none=True
+                )
             result = self._photo_album_item.ExportFrame(export_frame_options)
         if not result:
             return {}

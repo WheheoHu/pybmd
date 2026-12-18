@@ -9,14 +9,13 @@ if TYPE_CHECKING:
 
 
 class Folder(WrapperBase):
-    
     def __init__(self, folder):
         super(Folder, self).__init__(folder)
         self._folder = self._object
-    
+
     def __repr__(self) -> str:
-        return f'Folder: {self.get_name()}'
-        
+        return f"Folder: {self.get_name()}"
+
     def get_clip_list(self) -> List[MediaPoolItem]:
         """Returns list of MediaPoolItem objects for all clips in this folder."""
         media_pool_item_list = []
@@ -27,27 +26,27 @@ class Folder(WrapperBase):
     def get_name(self) -> str:
         """Returns name of this folder."""
         return self._folder.GetName()
-    
-    def get_sub_folder_list(self) -> List['Folder']:
+
+    def get_sub_folder_list(self) -> List["Folder"]:
         """Return a list of sub folders in this folder."""
         folder_list = []
         for folder in self._folder.GetSubFolderList():
             folder_list.append(Folder(folder))
         return folder_list
-    
+
     ###########################################################################
-    #Add at DR18.0.0
+    # Add at DR18.0.0
     def get_is_folder_stale(self) -> bool:
         """Returns true if folder is stale in collaboration mode, false otherwise"""
         return self._folder.GetIsFolderStale()
-    
+
     def get_unique_id(self) -> str:
         """Returns a unique ID for the media pool folder"""
         return self._folder.GetUniqueId()
-    
+
     ###########################################################################
-    #Add at DR18.5.0
-    def export(self,file_path:str) -> bool:
+    # Add at DR18.5.0
+    def export(self, file_path: str) -> bool:
         """Returns true if export of DRB folder to filePath is successful, false otherwise
 
         Args:
@@ -55,10 +54,11 @@ class Folder(WrapperBase):
 
         Returns:
             bool: Returns true if export of DRB folder to filePath is successful, false otherwise
-        """        
-        return self._folder.Export(file_path)   
+        """
+        return self._folder.Export(file_path)
+
     ###########################################################################
-    #Add at DR18.6.4
+    # Add at DR18.6.4
     def transcribe_audio(
         self,
         use_speaker_detection: bool | None = None,
@@ -162,9 +162,7 @@ class Folder(WrapperBase):
         result = self._folder.RemoveMotionBlur(option_dict)
         if not result:
             return []
-        return [
-            [MediaPoolItem(pair[0]), MediaPoolItem(pair[1])] for pair in result
-        ]
+        return [[MediaPoolItem(pair[0]), MediaPoolItem(pair[1])] for pair in result]
 
     @requires_resolve_version(added_in="21.0.2")
     def analyze_for_intellisearch(
@@ -215,8 +213,6 @@ class Folder(WrapperBase):
         """
         color = marker_color.value if isinstance(marker_color, Enum) else marker_color
         return self._folder.AnalyzeForSlate(color)
-    
-    
 
     ###########################################################################
     # Add at DR 21.1.2

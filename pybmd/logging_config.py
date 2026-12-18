@@ -13,12 +13,14 @@ LOGGING_CONFIG_DICT = {
             "class": "logging.StreamHandler",
             "stream": "ext://sys.stdout",
             "formatter": "basic",
-  
         }
     },
     "loggers": {
-        "": {"handlers": ["console"],"level": "INFO",},
+        "": {
+            "handlers": ["console"],
+            "level": "INFO",
         },
+    },
 }
 
 

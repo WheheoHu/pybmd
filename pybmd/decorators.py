@@ -25,7 +25,7 @@ from pybmd.version_registry import VersionRegistry
 from pybmd.error import APIVersionError, APIDeprecationWarning
 
 
-F = TypeVar('F', bound=Callable)
+F = TypeVar("F", bound=Callable)
 
 # Frames from these files are skipped when attributing a deprecation warning, so the
 # warning blames user code instead of multimethod's dispatch machinery. Overloads

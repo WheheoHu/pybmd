@@ -81,7 +81,7 @@ class ResolveObject(Protocol):
 
     AUDIO_SYNC_WAVEFORM: float
     AUDIO_SYNC_TIMECODE: float
-    
+
     AUDIO_SYNC_MODE: float
     AUDIO_SYNC_CHANNEL_NUMBER: float
     AUDIO_SYNC_RETAIN_EMBEDDED_AUDIO: float

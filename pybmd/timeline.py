@@ -7,10 +7,15 @@ if TYPE_CHECKING:
     from pybmd.settings import (
         AutoAlignOptions,
         AutoCaptionSettings,
+        CompoundClipOptions,
         ExportFrameOptions,
         ExportFrameResult,
         ExportThumbnailsOptions,
         ExportThumbnailsResult,
+        MarkInOut,
+        MarkType,
+        MarkerColorName,
+        MarkerInfo,
         NormalizeAudioOptions,
         OutputBlanking,
         TimelineItemPosition,
@@ -107,6 +112,10 @@ class OptionalSubTrackType(Enum):
     ADAPTIVE_36 = "adaptive36"
 
 
+def _unwrap_track_type(track_type: TrackType | str) -> str:
+    return track_type.value if isinstance(track_type, TrackType) else track_type
+
+
 def timeline_item_class_list_transfer(timeline_item_list: List[TimelineItem]) -> list:
     timeline_item_trans_list = []
 
@@ -129,25 +138,28 @@ class Timeline(WrapperBase):
     def add_marker(
         self,
         frame_id: int,
-        color: str,
+        color: "MarkerColorName | str",
         name: str,
         note: str,
         duration: int,
-        custom_data: str,
+        custom_data: Optional[str] = None,
     ) -> bool:
         """Creates a new marker at given frameId position and with given marker information.
 
         Args:
             frame_id (int): frame position of the marker.
-            color (str): color of the marker.
+            color (MarkerColorName | str): color of the marker.
             name (str): name of the marker.
             note (str): note of the marker.
-            duration (int): duration of the marker,count by frames.
-            custom_data (str): custom data of the marker.helps to attach user specific data to the marker.
+            duration (int): duration of the marker, count by frames.
+            custom_data (str, optional): optional custom data attached to the marker.
+                Defaults to None.
 
         Returns:
             bool: True if successful, False otherwise.
         """
+        if custom_data is None:
+            return self._timeline.AddMarker(frame_id, color, name, note, duration)
         return self._timeline.AddMarker(
             frame_id, color, name, note, duration, custom_data
         )
@@ -169,22 +181,31 @@ class Timeline(WrapperBase):
     #     return self._timeline.ApplyGradeFromDRX(str(path), grade_mode, timeline_items)
 
     def create_compound_clip(
-        self, timeline_items: List[TimelineItem], clipinfo: dict
-    ) -> TimelineItem:
-        """Creates a compound clip of input TimelineItems with an optional clipInfo map
+        self,
+        timeline_items: List[TimelineItem],
+        clipinfo: "CompoundClipOptions | dict | None" = None,
+    ) -> Optional[TimelineItem]:
+        """Creates a compound clip of input TimelineItems with an optional clipInfo map.
 
         Args:
             timeline_items (List[TimelineItem]): TimelineItems to create compound clip from.
-            clipinfo (dict): {"startTimecode" : "00:00:00:00", "name" : "Compound Clip 1"}.
+            clipinfo (CompoundClipOptions | dict, optional): optional compound clip
+                options (e.g. ``CompoundClipOptions(startTimecode="00:00:00:00",
+                name="Compound Clip 1")``). Defaults to None.
 
         Returns:
-            TimelineItem: created timeline item.
+            TimelineItem | None: created timeline item, or None on failure.
         """
-        return TimelineItem(
-            timeline_item=self._timeline.CreateCompoundClip(
-                timeline_item_class_list_transfer(timeline_items), clipinfo
-            )
-        )
+        raw_items = timeline_item_class_list_transfer(timeline_items)
+        if clipinfo is None:
+            result = self._timeline.CreateCompoundClip(raw_items)
+        else:
+            if not isinstance(clipinfo, dict):
+                clipinfo = clipinfo.model_dump(exclude_none=True)
+            result = self._timeline.CreateCompoundClip(raw_items, clipinfo)
+        if result is None:
+            return None
+        return TimelineItem(timeline_item=result)
 
     def create_fusion_clip(self, timeline_items: List[TimelineItem]) -> TimelineItem:
         """Creates a Fusion clip of input timeline items.
@@ -215,6 +236,14 @@ class Timeline(WrapperBase):
         """
         # The API is DeleteMarkersByColor. pybmd used to call DeleteMarkerByColor,
         # which does not exist, so this method raised "'NoneType' object is not callable".
+        return self._timeline.DeleteMarkersByColor(color)
+
+    def delete_markers_by_color(self, color: str) -> bool:
+        """Deletes all timeline markers of the specified color.
+
+        Alias for :meth:`delete_marker_by_color` matching Resolve's
+        ``DeleteMarkersByColor`` name. ``"All"`` deletes all markers.
+        """
         return self._timeline.DeleteMarkersByColor(color)
 
     def duplicate_timeline(self, timeline_name: str) -> "Timeline":
@@ -262,36 +291,50 @@ class Timeline(WrapperBase):
         return self._timeline.GetEndFrame()
 
     def get_item_list_in_track(
-        self, track_type: TrackType, index: int
+        self, track_type: TrackType | str, index: int
     ) -> List[TimelineItem]:
         """Returns a list of timeline items on that track.
 
         Args:
-            track_type (TrackTpye): track type.
+            track_type (TrackType | str): track type.
             index (int): track index.
 
         Returns:
             List[TimelineItem]: timeline items on that track.
         """
-        timeline_items_list = []
-        for timeline_item in self._timeline.GetItemListInTrack(track_type.value, index):
-            timeline_items_list.append(TimelineItem(timeline_item))
-        return timeline_items_list
+        items = (
+            self._timeline.GetItemListInTrack(_unwrap_track_type(track_type), index)
+            or []
+        )
+        return [TimelineItem(timeline_item) for timeline_item in items]
 
-    def get_marker_by_custom_data(self, custom_data: str) -> dict:
-        """Returns marker {information} for the first matching marker with specified customData."""
-        return self._timeline.GetMarkerByCustomData(custom_data)
+    def get_marker_by_custom_data(self, custom_data: str) -> Optional["MarkerInfo"]:
+        """Returns marker info for the first matching marker with specified customData.
+
+        Returns:
+            MarkerInfo | None: matching marker info, or None if not found
+        """
+        from pybmd.settings import MarkerInfo
+
+        info = self._timeline.GetMarkerByCustomData(custom_data)
+        if not info:
+            return None
+        return MarkerInfo(**info)
 
     def get_marker_custom_data(self, frame_id: int) -> str:
         """Returns customData string for the marker at given frameId position."""
         return self._timeline.GetMarkerCustomData(frame_id)
 
-    def get_markers(self) -> dict:
-        """Returns a dict (frameId -> {information}) of all markers and dicts with their information.
-        Example: a value of {96.0: {'color': 'Green', 'duration': 1.0, 'note': '', 'name': 'Marker 1', 'customData': ''}, ...}
-        indicates a single green marker at timeline offset 96
+    def get_markers(self) -> Dict[int, "MarkerInfo"]:
+        """Returns a dict (frameId -> MarkerInfo) of all markers on the timeline.
+
+        Returns:
+            Dict[int, MarkerInfo]: mapping of integer frame offset to :class:`~pybmd.settings.MarkerInfo`
         """
-        return self._timeline.GetMarkers()
+        from pybmd.settings import MarkerInfo
+
+        markers = self._timeline.GetMarkers() or {}
+        return {int(frame_id): MarkerInfo(**info) for frame_id, info in markers.items()}
 
     def get_name(self) -> str:
         """Returns the name of the timeline."""
@@ -315,22 +358,21 @@ class Timeline(WrapperBase):
         """Returns the frame number at the start of timeline."""
         return self._timeline.GetStartFrame()
 
-    def get_track_count(self, track_type: TrackType) -> int:
+    def get_track_count(self, track_type: TrackType | str) -> int:
         """Returns the number of tracks for the given trackType ("audio", "video" or "subtitle")."""
-        return self._timeline.GetTrackCount(track_type.value)
+        return self._timeline.GetTrackCount(_unwrap_track_type(track_type))
 
-    def get_track_name(self, track_type: TrackType, track_index: int) -> str:
+    def get_track_name(self, track_type: TrackType | str, track_index: int) -> str:
         """Returns the track name for track indicated by trackType ("audio", "video" or "subtitle") and trackIndex.
 
         Args:
-            track_type (TrackTpye): Track type.
-            track_index (int):  1 <= trackIndex <= GetTrackCount(trackType)
+            track_type (TrackType | str): Track type.
+            track_index (int): 1 <= trackIndex <= GetTrackCount(trackType)
 
         Returns:
             str: track name.
         """
-
-        return self._timeline.GetTrackName(track_type.value, track_index)
+        return self._timeline.GetTrackName(_unwrap_track_type(track_type), track_index)
 
     def grab_all_stills(self, still_frame_source: int) -> List[GalleryStill]:
         """Grabs stills from all the clips of the timeline and returns a list of GalleryStill objects.
@@ -423,19 +465,21 @@ class Timeline(WrapperBase):
         return self._timeline.SetSetting(setting_name, setting_value)
 
     def set_track_name(
-        self, track_type: TrackType, track_index: int, name: str
+        self, track_type: TrackType | str, track_index: int, name: str
     ) -> bool:
         """Sets the track name (string) for track indicated by trackType and trackIndex.
 
         Args:
-            track_type (TrackTpye):TrackType object.
+            track_type (TrackType | str): TrackType object or track type string.
             track_index (int): 1 <= trackIndex <= GetTrackCount(trackType).
             name (str): track name.
 
         Returns:
             bool: True if successful, False otherwise.
         """
-        return self._timeline.SetTrackName(track_type.value, track_index, name)
+        return self._timeline.SetTrackName(
+            _unwrap_track_type(track_type), track_index, name
+        )
 
     def update_marker_custom_data(self, frame_id: int, custom_data: str) -> bool:
         """Updates customData (string) for the marker at given frameId position.
@@ -469,97 +513,112 @@ class Timeline(WrapperBase):
     # Add at DR18.5.0
     @minimum_resolve_version("18.5.0")
     def add_track(
-        self, track_type: TrackType, track_options: OptionalSubTrackType | Dict
+        self,
+        track_type: TrackType | str,
+        track_options: OptionalSubTrackType | Dict | str | None = None,
     ) -> bool:
         """Adds track of trackType ("video", "subtitle", "audio").
-        Second argument optionalSubTrackType is required for "audio"
+        Second argument track_options is optional for "video" and "subtitle", and
+        required for "audio".
 
         Args:
-            track_type (TrackType): track type
-            track_options (OptionalSubTrackType|Dict): Second argument is required for "audio" ,it can be newTrackOptions dict or OptionalSubTrackType, newTrackOptions dict = {'audioType': same as subTrackType above, 'index': 1 <= index <= GetTrackCount(trackType)}
+            track_type (TrackType | str): track type
+            track_options (OptionalSubTrackType | dict | str, optional): optional
+                sub-track type or options dict (e.g. ``OptionalSubTrackType.STEREO``,
+                ``"stereo"``, or ``{"audioType": "stereo", "index": 1}``). Defaults to None.
 
         Returns:
             bool: True if successful, False otherwise.
         """
+        resolved_type = _unwrap_track_type(track_type)
+        if track_options is None:
+            return self._timeline.AddTrack(resolved_type)
         if isinstance(track_options, OptionalSubTrackType):
-            return self._timeline.AddTrack(track_type.value, track_options.value)
-        elif isinstance(track_options, dict):
-            return self._timeline.AddTrack(track_type.value, track_options)
+            return self._timeline.AddTrack(resolved_type, track_options.value)
+        return self._timeline.AddTrack(resolved_type, track_options)
 
     @minimum_resolve_version("18.5.0")
-    def delete_track(self, track_type: TrackType, track_index: int) -> bool:
+    def delete_track(self, track_type: TrackType | str, track_index: int) -> bool:
         """Deletes track of trackType ("video", "subtitle", "audio") and given trackIndex.
 
-
         Args:
-            track_type (TrackType): track type
-            track_index (int): track index.1 <= track_index <= get_track_count(track_type).
+            track_type (TrackType | str): track type
+            track_index (int): track index. 1 <= track_index <= get_track_count(track_type).
 
         Returns:
             bool: True if successful, False otherwise.
         """
-        return self._timeline.DeleteTrack(track_type.value, track_index)
+        return self._timeline.DeleteTrack(_unwrap_track_type(track_type), track_index)
 
     @minimum_resolve_version("18.5.0")
     def set_track_enable(
-        self, track_type: TrackType, track_index: int, is_enable: bool
+        self, track_type: TrackType | str, track_index: int, is_enable: bool
     ) -> bool:
-        """Enables/Disables track with given trackType and trackIndex
-
-
+        """Enables/Disables track with given trackType and trackIndex.
 
         Args:
-            track_type (TrackType): trackType is one of {"audio", "video", "subtitle"}
-            track_index (int): 1 <= trackIndex < GetTrackCount(trackType).
+            track_type (TrackType | str): trackType is one of {"audio", "video", "subtitle"}
+            track_index (int): 1 <= trackIndex <= GetTrackCount(trackType).
             is_enable (bool): enable state
 
         Returns:
             bool: True if successful, False otherwise.
         """
-        return self._timeline.SetTrackEnable(track_type.value, track_index, is_enable)
+        return self._timeline.SetTrackEnable(
+            _unwrap_track_type(track_type), track_index, is_enable
+        )
 
     @minimum_resolve_version("18.5.0")
-    def get_is_track_enabled(self, track_type, track_index) -> bool:
-        """
+    def get_is_track_enabled(
+        self, track_type: TrackType | str, track_index: int
+    ) -> bool:
+        """Returns True if track with given trackType and trackIndex is enabled.
 
         Args:
-            track_type (_type_): trackType is one of {"audio", "video", "subtitle"}
-            track_index (_type_): 1 <= trackIndex <= GetTrackCount(trackType).
+            track_type (TrackType | str): trackType is one of {"audio", "video", "subtitle"}
+            track_index (int): 1 <= trackIndex <= GetTrackCount(trackType).
 
         Returns:
             bool: Returns True if track with given trackType and trackIndex is enabled and False otherwise.
         """
-        return self._timeline.GetIsTrackEnabled(track_type, track_index)
+        return self._timeline.GetIsTrackEnabled(
+            _unwrap_track_type(track_type), track_index
+        )
 
     @minimum_resolve_version("18.5.0")
     def set_track_lock(
-        self, track_type: TrackType, track_index: int, is_locked: bool
+        self, track_type: TrackType | str, track_index: int, is_locked: bool
     ) -> bool:
-        """Locks/Unlocks track with given trackType and trackIndex
+        """Locks/Unlocks track with given trackType and trackIndex.
 
         Args:
-            track_type (TrackType): trackType is one of {"audio", "video", "subtitle"}
+            track_type (TrackType | str): trackType is one of {"audio", "video", "subtitle"}
             track_index (int): 1 <= trackIndex <= GetTrackCount(trackType).
-            is_locked (bool):  lock state
+            is_locked (bool): lock state
 
         Returns:
             bool: True if successful, False otherwise.
         """
-        return self._timeline.SetTrackLock(track_type, track_index, is_locked)
+        return self._timeline.SetTrackLock(
+            _unwrap_track_type(track_type), track_index, is_locked
+        )
 
     @minimum_resolve_version("18.5.0")
-    def get_is_track_locked(self, track_type: TrackType, track_index: int) -> bool:
+    def get_is_track_locked(
+        self, track_type: TrackType | str, track_index: int
+    ) -> bool:
         """Returns True if track with given trackType and trackIndex is locked and False otherwise.
 
-
         Args:
-            track_type (TrackType): trackType is one of {"audio", "video", "subtitle"}
+            track_type (TrackType | str): trackType is one of {"audio", "video", "subtitle"}
             track_index (int): 1 <= trackIndex <= GetTrackCount(trackType).
 
         Returns:
             bool: Returns True if track with given trackType and trackIndex is locked and False otherwise.
         """
-        return self._timeline.GetIsTrackLocked(track_type, track_index)
+        return self._timeline.GetIsTrackLocked(
+            _unwrap_track_type(track_type), track_index
+        )
 
     @minimum_resolve_version("18.5.0")
     def delete_clips(
@@ -686,15 +745,17 @@ class Timeline(WrapperBase):
     ##############################################################################################################################
     # Add at DR 19.0.1
     @requires_resolve_version(added_in="19.0.1")
-    def get_track_sub_type(self, track_index: int, track_type: str = "audio") -> str:
-        """_summary_
+    def get_track_sub_type(
+        self, track_index: int, track_type: TrackType | str = "audio"
+    ) -> str:
+        """Returns an audio track's format subtype.
 
         Args:
-            track_index (int): 1 < = track_index < = GetTrackCount(trackType)
-            track_type (str, optional): Defaults to "audio".
+            track_index (int): 1 <= track_index <= GetTrackCount(trackType)
+            track_type (TrackType | str, optional): Defaults to "audio".
 
         Returns:
-            str: audio track's format,value is one of {"mono", "stereo", "5.1", "5.1film", "7.1", "7.1film", "adaptive1", ... , "adaptive24"}
+            str: audio track's format, value is one of {"mono", "stereo", "5.1", "5.1film", "7.1", "7.1film", "adaptive1", ... , "adaptive36"}
 
         Raises:
             APIVersionError: If Resolve version < 19.0.1
@@ -702,7 +763,9 @@ class Timeline(WrapperBase):
         Version:
             Added in DaVinci Resolve 19.0.1
         """
-        return self._timeline.GetTrackSubType(track_type, track_index)
+        return self._timeline.GetTrackSubType(
+            _unwrap_track_type(track_type), track_index
+        )
 
     ##############################################################################################################################
     # Add at DR 19.1.0
@@ -721,29 +784,27 @@ class Timeline(WrapperBase):
         return MediaPoolItem(self._timeline.GetMediaPoolItem())
 
     @requires_resolve_version(added_in="19.1.0")
-    def get_mark_in_out(self) -> dict:
+    def get_mark_in_out(self) -> "MarkInOut":
         """Gets the in/out marks set on the timeline.
 
         Returns:
-            dict: Dictionary containing video/audio in/out marks. Example:
-                {
-                    'video': {'in': 0, 'out': 134},
-                    'audio': {'in': 0, 'out': 134}
-                }
-                Keys are omitted if marks are not set.
+            MarkInOut: model with ``video`` and ``audio`` :class:`~pybmd.settings.MarkInOutRange`
+                fields (``None`` when unset; evaluates to ``False`` when neither is set)
         """
-        return self._timeline.GetMarkInOut()
+        from pybmd.settings import MarkInOut
+
+        return MarkInOut(**(self._timeline.GetMarkInOut() or {}))
 
     @requires_resolve_version(added_in="19.1.0")
     def set_mark_in_out(
-        self, mark_in: int, mark_out: int, mark_type: str = "all"
+        self, mark_in: int, mark_out: int, mark_type: "MarkType | str" = "all"
     ) -> bool:
         """Sets mark in/out points on the timeline.
 
         Args:
             mark_in (int): Frame number for in point
             mark_out (int): Frame number for out point
-            mark_type (str, optional): Type of mark to set - "video", "audio" or "all". Defaults to "all".
+            mark_type (MarkType | str, optional): Type of mark to set - "video", "audio" or "all". Defaults to "all".
 
         Returns:
             bool: True if successful, False otherwise
@@ -751,11 +812,11 @@ class Timeline(WrapperBase):
         return self._timeline.SetMarkInOut(mark_in, mark_out, mark_type)
 
     @requires_resolve_version(added_in="19.1.0")
-    def clear_mark_in_out(self, mark_type: str = "all") -> bool:
+    def clear_mark_in_out(self, mark_type: "MarkType | str" = "all") -> bool:
         """Clears mark in/out points from the timeline.
 
         Args:
-            mark_type (str, optional): Type of marks to clear - "video", "audio" or "all". Defaults to "all".
+            mark_type (MarkType | str, optional): Type of marks to clear - "video", "audio" or "all". Defaults to "all".
 
         Returns:
             bool: True if successful, False otherwise
@@ -1063,7 +1124,9 @@ class Timeline(WrapperBase):
             result = self._timeline.ExportFrame(frame_offset)
         else:
             if not isinstance(export_frame_options, dict):
-                export_frame_options = export_frame_options.model_dump(exclude_none=True)
+                export_frame_options = export_frame_options.model_dump(
+                    exclude_none=True
+                )
             result = self._timeline.ExportFrame(frame_offset, export_frame_options)
         if not result:
             return {}

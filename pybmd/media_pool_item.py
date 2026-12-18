@@ -1,5 +1,5 @@
 from enum import Enum
-from typing import TYPE_CHECKING, Any, Dict, List
+from typing import TYPE_CHECKING, Any, Dict, List, Optional
 from multimethod import multimethod
 
 from pybmd._wrapper_base import WrapperBase
@@ -11,6 +11,7 @@ from pybmd.decorators import (
 )
 
 if TYPE_CHECKING:
+    from pybmd.compound_clip import CompoundClip
     from pybmd.folder import Folder
     from pybmd.photo_album import PhotoAlbum
     from pybmd.settings import (
@@ -19,8 +20,12 @@ if TYPE_CHECKING:
         ExportFrameResult,
         ExportThumbnailsOptions,
         ExportThumbnailsResult,
-        MotionDeblurSettings,
+        MarkInOut,
+        MarkType,
         MarkerColor,
+        MarkerColorName,
+        MarkerInfo,
+        MotionDeblurSettings,
         ThumbnailFrame,
         Transcription,
     )
@@ -55,26 +60,30 @@ class MediaPoolItem(WrapperBase):
     def add_marker(
         self,
         frame_id: int,
-        color: str,
+        color: "MarkerColorName | str",
         name: str,
         note: str,
         duration: int,
-        custom_data: str,
+        custom_data: Optional[str] = None,
     ) -> bool:
-        """add a marker to the clip.
+        """Add a marker to the clip.
 
         Args:
-            frame_id (int): postion of the marker
-            color (str): color of the marker
+            frame_id (int): position of the marker
+            color (MarkerColorName | str): color of the marker
             name (str): name of the marker
-            note (str): maker note
-            duration (int): maker duration
-            custom_data (str): optional data help to attach to the marker
-
+            note (str): marker note
+            duration (int): marker duration
+            custom_data (str, optional): optional data attached to the marker.
+                Defaults to None.
 
         Returns:
             bool: true if success, false if fail
         """
+        if custom_data is None:
+            return self._media_pool_item.AddMarker(
+                frame_id, color, name, note, duration
+            )
         return self._media_pool_item.AddMarker(
             frame_id, color, name, note, duration, custom_data
         )
@@ -129,6 +138,14 @@ class MediaPoolItem(WrapperBase):
 
         Returns:
             bool: true if success, false if fail
+        """
+        return self._media_pool_item.DeleteMarkersByColor(color)
+
+    def delete_markers_by_color(self, color: str) -> bool:
+        """Delete all markers with the given color.
+
+        Alias for :meth:`delete_marker_by_color` matching Resolve's
+        ``DeleteMarkersByColor`` name. ``"All"`` deletes all markers.
         """
         return self._media_pool_item.DeleteMarkersByColor(color)
 
@@ -189,16 +206,21 @@ class MediaPoolItem(WrapperBase):
         """
         return self._media_pool_item.GetFlagList()
 
-    def get_marker_by_custom_data(self, custom_data: str) -> dict:
-        """return maker infomation of fist marker matching the custom data.
+    def get_marker_by_custom_data(self, custom_data: str) -> Optional["MarkerInfo"]:
+        """Return marker information of first marker matching the custom data.
 
         Args:
             custom_data (str): specific custom data
 
         Returns:
-            dict: maker info
+            MarkerInfo | None: marker info, or None if not found
         """
-        return self._media_pool_item.GetMarkerByCustomData(custom_data)
+        from pybmd.settings import MarkerInfo
+
+        info = self._media_pool_item.GetMarkerByCustomData(custom_data)
+        if not info:
+            return None
+        return MarkerInfo(**info)
 
     def get_marker_custom_data(self, freamid: int) -> str:
         """return marker custom data.
@@ -211,13 +233,16 @@ class MediaPoolItem(WrapperBase):
         """
         return self._media_pool_item.GetMarkerCustomData(freamid)
 
-    def get_markers(self) -> dict:
-        """return a dict of all markers and dict of marker info.
+    def get_markers(self) -> Dict[int, "MarkerInfo"]:
+        """Return a dict of all markers keyed by integer frame offset.
 
         Returns:
-            dict: maker position and info
+            Dict[int, MarkerInfo]: mapping of frame position to :class:`~pybmd.settings.MarkerInfo`
         """
-        return self._media_pool_item.GetMarkers()
+        from pybmd.settings import MarkerInfo
+
+        markers = self._media_pool_item.GetMarkers() or {}
+        return {int(frame_id): MarkerInfo(**info) for frame_id, info in markers.items()}
 
     def get_media_id(self) -> str:
         """return media id for the clip."""
@@ -293,12 +318,16 @@ class MediaPoolItem(WrapperBase):
         """
         return self._media_pool_item.SetClipColor(color_name)
 
-    def set_clip_property(self, property_type: str, property_value: str) -> bool:
-        """set clip property with the given property type and value.
+    def set_clip_property(self, property_type: str, property_value: Any) -> bool:
+        """Set clip property with the given property type and value.
+
+        Note:
+            Since DaVinci Resolve 21.2.2, setting ``"FPS"`` applies custom frame rate
+            values (e.g. ``"400"`` or ``400``).
 
         Args:
             property_type (str): property type
-            property_value (str): property value
+            property_value (Any): property value
 
         Returns:
             bool: true if success, false if fail
@@ -395,7 +424,9 @@ class MediaPoolItem(WrapperBase):
         return self._media_pool_item.TranscribeAudio(use_speaker_detection)
 
     @minimum_resolve_version("18.5.0")
-    def clear_transcription(self, clear_nested_clip_transcription: bool = False) -> bool:
+    def clear_transcription(
+        self, clear_nested_clip_transcription: bool = False
+    ) -> bool:
         """Clears audio transcription of the MediaPoolItem.
 
         Args:
@@ -492,13 +523,12 @@ class MediaPoolItem(WrapperBase):
     # Add at DR 19.1.0
 
     @requires_resolve_version(added_in="19.1.0")
-    def get_mark_in_out(
-        self,
-    ) -> Dict[str, Any]:
-        """Returns dict of in/out marks set (keys omitted if not set), example: {'video': {'in': 0, 'out': 134}, 'audio': {'in': 0, 'out': 134}}
+    def get_mark_in_out(self) -> "MarkInOut":
+        """Returns the video/audio in/out marks set on the media pool item.
 
         Returns:
-            Dict[str, Any]: Dictionary of in/out marks
+            MarkInOut: model with ``video`` and ``audio`` :class:`~pybmd.settings.MarkInOutRange`
+                fields (``None`` when unset; evaluates to ``False`` when neither is set)
 
         Raises:
             APIVersionError: If Resolve version < 19.1.0
@@ -506,16 +536,20 @@ class MediaPoolItem(WrapperBase):
         Version:
             Added in DaVinci Resolve 19.1.0
         """
-        return self._media_pool_item.GetMarkInOut()
+        from pybmd.settings import MarkInOut
+
+        return MarkInOut(**(self._media_pool_item.GetMarkInOut() or {}))
 
     @requires_resolve_version(added_in="19.1.0")
-    def set_mark_in_out(self, mark_in: int, mark_out: int, type: str = "all") -> bool:
+    def set_mark_in_out(
+        self, mark_in: int, mark_out: int, type: "MarkType | str" = "all"
+    ) -> bool:
         """Sets mark in/out of type "video", "audio" or "all" (default).
 
         Args:
             mark_in (int): mark in
             mark_out (int): mark out
-            type (str, optional): Defaults to "all".
+            type (MarkType | str, optional): Defaults to "all".
 
         Returns:
             bool: Returns True if successful.
@@ -523,11 +557,11 @@ class MediaPoolItem(WrapperBase):
         return self._media_pool_item.SetMarkInOut(mark_in, mark_out, type)
 
     @requires_resolve_version(added_in="19.1.0")
-    def clear_mark_in_out(self, type: str = "all") -> bool:
+    def clear_mark_in_out(self, type: "MarkType | str" = "all") -> bool:
         """Clears mark in/out of type "video", "audio" or "all" (default).
 
         Args:
-            type (str, optional): Defaults to 'all'.
+            type (MarkType | str, optional): Defaults to 'all'.
 
         Returns:
             bool: Returns True if successful.
@@ -854,8 +888,12 @@ class MediaPoolItem(WrapperBase):
             result = self._media_pool_item.ExportFrame(frame_offset)
         else:
             if not isinstance(export_frame_options, dict):
-                export_frame_options = export_frame_options.model_dump(exclude_none=True)
-            result = self._media_pool_item.ExportFrame(frame_offset, export_frame_options)
+                export_frame_options = export_frame_options.model_dump(
+                    exclude_none=True
+                )
+            result = self._media_pool_item.ExportFrame(
+                frame_offset, export_frame_options
+            )
         if not result:
             return {}
         return ExportFrameResult(**result)
@@ -936,3 +974,28 @@ class MediaPoolItem(WrapperBase):
         if not isinstance(transcription, dict):
             transcription = transcription.model_dump(exclude_none=True)
         return self._media_pool_item.SetTranscription(transcription)
+
+    ##############################################################################################################################
+    # Add at DR 21.2.2
+
+    @requires_resolve_version(added_in="21.2.2")
+    def get_compound_clip(self) -> Optional["CompoundClip"]:
+        """Returns the :class:`~pybmd.compound_clip.CompoundClip` exposing the inner
+        tracks and items if this media pool item is a compound clip.
+
+        Returns:
+            CompoundClip | None: the compound clip object, or None if this item is not
+                a compound clip
+
+        Raises:
+            APIVersionError: If Resolve version < 21.2.2
+
+        Version:
+            Added in DaVinci Resolve 21.2.2
+        """
+        from pybmd.compound_clip import CompoundClip
+
+        compound_clip = self._media_pool_item.GetCompoundClip()
+        if compound_clip is None:
+            return None
+        return CompoundClip(compound_clip)

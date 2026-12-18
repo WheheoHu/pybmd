@@ -235,7 +235,9 @@ class ProjectManager(WrapperBase):
         Returns:
             Project: returns a cloud project
         """
-        return Project(self._project_manager.CreateCloudProject(cloud_setting.model_dump()))
+        return Project(
+            self._project_manager.CreateCloudProject(cloud_setting.model_dump())
+        )
 
     @minimum_resolve_version("18.6.4")
     def import_cloud_project(
@@ -283,12 +285,16 @@ class ProjectManager(WrapperBase):
         Returns:
             Project: returns a cloud project
         """
-        return Project(self._project_manager.LoadCloudProject(cloud_setting.model_dump()))
+        return Project(
+            self._project_manager.LoadCloudProject(cloud_setting.model_dump())
+        )
 
     ##############################################################################################################################
     # Add at DR 21.0.3
     @minimum_resolve_version("21.0.3")
-    def get_project_attributes_in_current_folder(self) -> Dict[str, "ProjectAttributes"]:
+    def get_project_attributes_in_current_folder(
+        self,
+    ) -> Dict[str, "ProjectAttributes"]:
         """Returns the attributes of every project in the current folder.
 
         Companion to :meth:`get_project_list_in_current_folder`, which only returns the

@@ -1,5 +1,89 @@
 # Change Log for PyBMD
 
+# 2026.7.0
+## Breaking Changes
+- `get_markers()` now returns `Dict[int, MarkerInfo]` Pydantic models (with integer
+  frame keys) instead of raw `dict`s across `Timeline`, `TimelineItem`,
+  `MediaPoolItem`, and `CompoundClip`. Access marker fields as attributes (e.g.
+  `marker.name`, `marker.color`, `marker.note`, `marker.duration`, `marker.customData`).
+- `get_marker_by_custom_data()` now returns `MarkerInfo | None` instead of a raw
+  `dict` across `Timeline`, `TimelineItem`, `MediaPoolItem`, and `CompoundClip`.
+- `get_mark_in_out()` now returns a `MarkInOut` Pydantic model (with `video` and
+  `audio` `MarkInOutRange` attributes exposing `.in_` and `.out`; evaluates to `False`
+  in boolean contexts when neither range is set) across `Timeline`, `MediaPoolItem`,
+  and `CompoundClip`.
+- `toolkits.MarkerStill` and `toolkits.StillManager` updated to consume `MarkerInfo`.
+
+## API
+### Changes for DaVinci Resolve 21.2.2
+
+### New classes
+- Add `CompoundClip` (`pybmd.compound_clip`) — Wraps all 44 DaVinci Resolve 21.2.2
+  compound clip APIs (plus `delete_marker_by_color` alias for `Timeline` parity):
+  - Properties & identity: `get_name()`, `set_name()`, `get_unique_id()`,
+    `get_media_pool_item()`, `get_start_frame()`, `get_end_frame()`,
+    `get_start_timecode()`, `set_start_timecode()`, `get_current_timecode()`,
+    `set_current_timecode()`, `get_current_video_item()`, `get_selected_clips()`,
+    `open_in_timeline()`
+  - Tracks & items: `get_track_count()`, `get_item_list_in_track()`,
+    `get_items_by_unique_ids()`, `get_is_track_enabled()`, `set_track_enable()`,
+    `get_track_name()`, `set_track_name()`, `get_track_sub_type()`,
+    `get_is_track_locked()`, `set_track_lock()`, `add_track()`, `delete_track()`
+  - Editing & nesting: `delete_clips()`, `delete_gaps()`, `set_clips_linked()`,
+    `move_items()`, `create_compound_clip()`, `create_fusion_clip()`
+  - Mark in/out: `get_mark_in_out()`, `set_mark_in_out()`, `clear_mark_in_out()`
+  - Markers: `add_marker()`, `get_markers()`, `get_marker_by_custom_data()`,
+    `get_marker_custom_data()`, `update_marker_custom_data()`,
+    `delete_marker_at_frame()`, `delete_marker_by_custom_data()`,
+    `delete_markers_by_color()` (and `delete_marker_by_color()` alias)
+  - Stills: `grab_still()`, `grab_all_stills()`
+  - Note: View-dependent editing methods (`set_track_enable`, `set_track_lock`,
+    `delete_track`, `delete_clips`, `delete_gaps`) require calling
+    `open_in_timeline()` first; `grab_still()` and `grab_all_stills()` open it
+    automatically.
+
+### TimelineItem
+- Add `get_compound_clip()` returning `CompoundClip | None` (DR 21.2.2)
+- Upgrade `get_markers()` and `get_marker_by_custom_data()` to return `MarkerInfo`
+- Make `add_marker(..., custom_data=None)` optional and add `delete_markers_by_color()`
+  alias
+- Document DR 21.2.2 behavior updates: `set_clip_enabled()` now works for items inside
+  unopened compound clips, and marker functions use clip-relative frames on stills,
+  single-frame clips, and adjustment clips
+
+### MediaPoolItem
+- Add `get_compound_clip()` returning `CompoundClip | None` (DR 21.2.2)
+- Upgrade `get_markers()`, `get_marker_by_custom_data()`, and `get_mark_in_out()` to
+  return `MarkerInfo` and `MarkInOut`
+- Make `add_marker(..., custom_data=None)` optional and add `delete_markers_by_color()`
+  alias
+- Document DR 21.2.2 behavior update: `set_clip_property()` now applies custom `"FPS"`
+  values (e.g. `"400"`)
+
+### Timeline
+- Upgrade `get_markers()`, `get_marker_by_custom_data()`, and `get_mark_in_out()` to
+  return `MarkerInfo` and `MarkInOut`
+- Update `create_compound_clip(timeline_items, clipinfo=None)` to accept optional
+  `CompoundClipOptions | dict | None` and return `TimelineItem | None`
+- Update `add_track(track_type, track_options=None)` so `track_options` is optional
+  for video/subtitle tracks and accepts `OptionalSubTrackType | dict | str | None`
+- Accept `TrackType | str` consistently across all track methods
+- Make `add_marker(..., custom_data=None)` optional and add `delete_markers_by_color()`
+  alias
+
+### settings module
+- Add `CompoundClipOptions`, `MarkInOutRange`, `MarkInOut`, and `MarkerInfo` Pydantic
+  models, plus `MarkerColorName` and `MarkType` type aliases
+
+## Fixes
+- Fix `Timeline.get_is_track_enabled()`, `Timeline.set_track_lock()`, and
+  `Timeline.get_is_track_locked()` passing `TrackType` enum objects directly instead of
+  their string `.value` to DaVinci Resolve
+- Normalize float frame keys from DaVinci Resolve's `GetMarkers()` to `int` in
+  `get_markers()` (avoiding float-as-seconds misinterpretation with `DfttTimecode`)
+- Fix missing `TYPE_CHECKING` imports for `ExportThumbnailsOptions` and
+  `ExportThumbnailsResult` in `pybmd/photo_album.py`
+
 # 2026.6.0
 ## Breaking Changes
 - `Project.get_render_job_list()` now returns `List[RenderJobInfo]` Pydantic models

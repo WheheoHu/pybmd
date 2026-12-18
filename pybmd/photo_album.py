@@ -1,4 +1,4 @@
-from typing import List, Optional
+from typing import TYPE_CHECKING, List, Optional
 
 from pybmd._wrapper_base import WrapperBase
 from pybmd.decorators import requires_resolve_version
@@ -6,6 +6,9 @@ from pybmd.gallery_still import GalleryStill
 from pybmd.graph import Graph
 from pybmd.media_pool_item import MediaPoolItem
 from pybmd.photo_album_item import PhotoAlbumItem
+
+if TYPE_CHECKING:
+    from pybmd.settings import ExportThumbnailsOptions, ExportThumbnailsResult
 
 
 class PhotoAlbum(WrapperBase):
@@ -144,7 +147,9 @@ class PhotoAlbum(WrapperBase):
         Version:
             Added in DaVinci Resolve 21.1.2
         """
-        return [GalleryStill(still) for still in self._photo_album.GrabAllStills() or []]
+        return [
+            GalleryStill(still) for still in self._photo_album.GrabAllStills() or []
+        ]
 
     @requires_resolve_version(added_in="21.2")
     def export_thumbnails(

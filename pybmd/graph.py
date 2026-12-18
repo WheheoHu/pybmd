@@ -11,8 +11,23 @@ if TYPE_CHECKING:
     from pybmd.settings import KeyframeMode
 
 NodeColor = Literal[
-    "Orange", "Apricot", "Yellow", "Lime", "Olive", "Green", "Teal", "Navy",
-    "Blue", "Purple", "Violet", "Pink", "Tan", "Beige", "Brown", "Chocolate", "",
+    "Orange",
+    "Apricot",
+    "Yellow",
+    "Lime",
+    "Olive",
+    "Green",
+    "Teal",
+    "Navy",
+    "Blue",
+    "Purple",
+    "Violet",
+    "Pink",
+    "Tan",
+    "Beige",
+    "Brown",
+    "Chocolate",
+    "",
 ]
 """Node colors accepted by ``Graph.set_node_color``. An empty string clears the color."""
 

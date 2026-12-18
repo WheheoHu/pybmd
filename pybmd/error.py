@@ -2,22 +2,27 @@ from typing import Optional
 
 
 class ResolveInitError(Exception):
-    """Error for Resolve Init
-    """
-    def __init__(self, msg="Init Resolve failed,please check if davinci resolve is running"):
+    """Error for Resolve Init"""
+
+    def __init__(
+        self, msg="Init Resolve failed,please check if davinci resolve is running"
+    ):
         super().__init__(msg)
 
+
 class UnsupportSystemError(Exception):
-    """Error for system not support
-    """
+    """Error for system not support"""
+
     def __init__(self, msg="Unsupport system!"):
         super().__init__(msg)
 
 
 class WrapperInitError(Exception):
-    """Error for Wrapper Init
-    """
-    def __init__(self, msg="Init Wrapper failed,please check if the input argument is valid"):
+    """Error for Wrapper Init"""
+
+    def __init__(
+        self, msg="Init Wrapper failed,please check if the input argument is valid"
+    ):
         super().__init__(msg)
 
 
@@ -33,12 +38,13 @@ class APIVersionError(Exception):
         constraint: Description of version constraint
         moved_to: New location if API was moved (optional)
     """
+
     def __init__(
         self,
         api_name: str,
         current_version: str,
         constraint: str,
-        moved_to: Optional[str] = None
+        moved_to: Optional[str] = None,
     ):
         msg = f"API '{api_name}' is not compatible with Resolve version {current_version}. {constraint}"
         if moved_to:
@@ -56,4 +62,5 @@ class APIDeprecationWarning(Warning):
     Emitted when using an API that has been deprecated but still functions.
     The warning message typically suggests an alternative API to use.
     """
+
     pass

@@ -49,29 +49,46 @@ class RenderSetting(BaseModel):
     SelectAllFrames: bool | None = Field(
         default=None, description="Whether to render all frames or use MarkIn/MarkOut"
     )
-    MarkIn: int | None = Field(default=None, ge=0, description="Start frame for rendering")
-    MarkOut: int | None = Field(default=None, ge=0, description="End frame for rendering")
+    MarkIn: int | None = Field(
+        default=None, ge=0, description="Start frame for rendering"
+    )
+    MarkOut: int | None = Field(
+        default=None, ge=0, description="End frame for rendering"
+    )
 
     UseUniqueFilenames: bool | None = Field(
         default=None, description="Enable unique filenames"
     )
     UniqueFilenameStyle: Literal[0, 1] | None = Field(
-        default=None, description="Filename uniqueness style: 0 for prefix, 1 for suffix"
+        default=None,
+        description="Filename uniqueness style: 0 for prefix, 1 for suffix",
     )
-    ExportVideo: bool | None = Field(default=None, description="Whether to export video")
-    ExportAudio: bool | None = Field(default=None, description="Whether to export audio")
-    FormatWidth: int | None = Field(default=None, gt=0, description="Output video width in pixels")
-    FormatHeight: int | None = Field(default=None, gt=0, description="Output video height in pixels")
-    FrameRate: float | None = Field(default=None, gt=0, description="Output video frame rate")
+    ExportVideo: bool | None = Field(
+        default=None, description="Whether to export video"
+    )
+    ExportAudio: bool | None = Field(
+        default=None, description="Whether to export audio"
+    )
+    FormatWidth: int | None = Field(
+        default=None, gt=0, description="Output video width in pixels"
+    )
+    FormatHeight: int | None = Field(
+        default=None, gt=0, description="Output video height in pixels"
+    )
+    FrameRate: float | None = Field(
+        default=None, gt=0, description="Output video frame rate"
+    )
 
     PixelAspectRatio: str | None = Field(
         default=None,
         description='Pixel aspect ratio (SD: "16_9" or "4_3", other: "square" or "cinemascope")',
     )
 
-    VideoQuality: int | Literal["Least", "Low", "Medium", "High", "Best"] | None = Field(
-        default=None,
-        description="Video quality: 0 for automatic, 1+ for bit rate, or quality level string",
+    VideoQuality: int | Literal["Least", "Low", "Medium", "High", "Best"] | None = (
+        Field(
+            default=None,
+            description="Video quality: 0 for automatic, 1+ for bit rate, or quality level string",
+        )
     )
 
     AudioFormat: str | None = Field(
@@ -79,8 +96,12 @@ class RenderSetting(BaseModel):
         description='Audio format, e.g. "mp3" (only if ExportVideo is False)',
     )
     AudioCodec: str | None = Field(default=None, description="Audio codec to use")
-    AudioBitDepth: int | None = Field(default=None, gt=0, description="Audio bit depth in bits")
-    AudioSampleRate: int | None = Field(default=None, gt=0, description="Audio sample rate in Hz")
+    AudioBitDepth: int | None = Field(
+        default=None, gt=0, description="Audio bit depth in bits"
+    )
+    AudioSampleRate: int | None = Field(
+        default=None, gt=0, description="Audio sample rate in Hz"
+    )
 
     ColorSpaceTag: str | None = Field(
         default=None,
@@ -91,7 +112,9 @@ class RenderSetting(BaseModel):
         default=None,
         description="Gamma tag (e.g., 'Same as Project', 'ACEScct')",
     )
-    ExportAlpha: bool | None = Field(default=None, description="Whether to export alpha channel")
+    ExportAlpha: bool | None = Field(
+        default=None, description="Whether to export alpha channel"
+    )
 
     EncodingProfile: str | None = Field(
         default=None,
@@ -113,11 +136,12 @@ class RenderSetting(BaseModel):
     )
 
     ExportSubtitle: bool | None = Field(
-        default=None, description="Whether to export subtitles (DaVinci Resolve 20.2.0+)"
+        default=None,
+        description="Whether to export subtitles (DaVinci Resolve 20.2.0+)",
     )
 
-    SubtitleFormat: Literal["BurnIn", "EmbeddedCaptions", "SeparateFile"] | None = Field(
-        default=None, description="Subtitle format type"
+    SubtitleFormat: Literal["BurnIn", "EmbeddedCaptions", "SeparateFile"] | None = (
+        Field(default=None, description="Subtitle format type")
     )
 
     ClipStartFrame: int | None = Field(
@@ -457,7 +481,8 @@ class SpeechGenerationSettings(BaseModel):
         default=None, description="Text to synthesize (max 350 chars)"
     )
     VoiceModel: str | None = Field(
-        default=None, description='Voice model, e.g. "Female 1", "Male 1", "Custom Voice"'
+        default=None,
+        description='Voice model, e.g. "Female 1", "Male 1", "Custom Voice"',
     )
     CustomVoiceFile: str | None = Field(
         default=None, description="Full path of the custom voice file"
@@ -703,7 +728,9 @@ class OutputBlanking(BaseModel):
         default=None, ge=0, description="Bottom blanking in pixels"
     )
     Left: int | None = Field(default=None, ge=0, description="Left blanking in pixels")
-    Right: int | None = Field(default=None, ge=0, description="Right blanking in pixels")
+    Right: int | None = Field(
+        default=None, ge=0, description="Right blanking in pixels"
+    )
 
 
 ###################################
@@ -746,10 +773,12 @@ class SpeedOptions(BaseModel):
         description="Pitch correction of the linked audio. Defaults to the clip's existing state",
     )
     StretchKeyframesToFit: bool | None = Field(
-        default=None, description="Stretch keyframes to fit the new duration (default: False)"
+        default=None,
+        description="Stretch keyframes to fit the new duration (default: False)",
     )
     RippleTimeline: bool | None = Field(
-        default=None, description="Ripple the timeline after the change (default: False)"
+        default=None,
+        description="Ripple the timeline after the change (default: False)",
     )
 
 
@@ -881,7 +910,8 @@ class MulticamOptions(BaseModel):
         default=None, description="Create a bin for the source clips (default: True)"
     )
     detectSameCameraClipsMode: MulticamDetectSameCameraClipsMode | None = Field(
-        default=None, description="How to detect clips from the same camera (default: NONE)"
+        default=None,
+        description="How to detect clips from the same camera (default: NONE)",
     )
 
 
@@ -1019,7 +1049,9 @@ class TranscriptionSegment(BaseModel):
     start: str | None = Field(
         default=None, description='Start timecode, e.g. "01:00:02:05"'
     )
-    end: str | None = Field(default=None, description='End timecode, e.g. "01:00:04:10"')
+    end: str | None = Field(
+        default=None, description='End timecode, e.g. "01:00:04:10"'
+    )
     text: str | None = Field(
         default=None,
         description='Concatenated text of all words in the segment. "(...)" denotes silence',
@@ -1155,7 +1187,9 @@ class DialogueLevelerMode(Enum):
     ALLOW_WIDER_DYNAMICS = _resolve.DIALOGUE_LEVELER_MODE_ALLOW_WIDER_DYNAMICS
     OPTIMIZE_MODERATE_LEVELS = _resolve.DIALOGUE_LEVELER_MODE_OPTIMIZE_MODERATE_LEVELS
     MORE_LIFT_FOR_LOW_LEVELS = _resolve.DIALOGUE_LEVELER_MODE_MORE_LIFT_FOR_LOW_LEVELS
-    LIFT_SOFT_WHISPERY_SOURCES = _resolve.DIALOGUE_LEVELER_MODE_LIFT_SOFT_WHISPERY_SOURCES
+    LIFT_SOFT_WHISPERY_SOURCES = (
+        _resolve.DIALOGUE_LEVELER_MODE_LIFT_SOFT_WHISPERY_SOURCES
+    )
 
 
 # ``TimelineItemProperties`` has fields whose names are identical to the enums that type
@@ -1187,12 +1221,17 @@ class TimelineItemProperties(BaseModel):
 
     # --- Transform ---
     TransformEnabled: bool | None = Field(
-        default=None, description="Enable/disable the Transform filter section (DR 21.1.0+)"
+        default=None,
+        description="Enable/disable the Transform filter section (DR 21.1.0+)",
     )
     Pan: float | None = Field(default=None, description="-4.0*width to 4.0*width")
     Tilt: float | None = Field(default=None, description="-4.0*height to 4.0*height")
-    ZoomX: float | None = Field(default=None, ge=0.0, le=100.0, description="0.0 to 100.0")
-    ZoomY: float | None = Field(default=None, ge=0.0, le=100.0, description="0.0 to 100.0")
+    ZoomX: float | None = Field(
+        default=None, ge=0.0, le=100.0, description="0.0 to 100.0"
+    )
+    ZoomY: float | None = Field(
+        default=None, ge=0.0, le=100.0, description="0.0 to 100.0"
+    )
     ZoomGang: bool | None = Field(default=None, description="Gang ZoomX and ZoomY")
     RotationAngle: float | None = Field(
         default=None, ge=-360.0, le=360.0, description="-360.0 to 360.0"
@@ -1203,14 +1242,17 @@ class TimelineItemProperties(BaseModel):
     AnchorPointY: float | None = Field(
         default=None, description="-4.0*height to 4.0*height"
     )
-    Pitch: float | None = Field(default=None, ge=-1.5, le=1.5, description="-1.5 to 1.5")
+    Pitch: float | None = Field(
+        default=None, ge=-1.5, le=1.5, description="-1.5 to 1.5"
+    )
     Yaw: float | None = Field(default=None, ge=-1.5, le=1.5, description="-1.5 to 1.5")
     FlipX: bool | None = Field(default=None, description="Flip horizontally")
     FlipY: bool | None = Field(default=None, description="Flip vertically")
 
     # --- Cropping ---
     CroppingEnabled: bool | None = Field(
-        default=None, description="Enable/disable the Cropping filter section (DR 21.1.0+)"
+        default=None,
+        description="Enable/disable the Cropping filter section (DR 21.1.0+)",
     )
     CropLeft: float | None = Field(default=None, ge=0.0, description="0.0 to width")
     CropRight: float | None = Field(default=None, ge=0.0, description="0.0 to width")
@@ -1234,9 +1276,12 @@ class TimelineItemProperties(BaseModel):
 
     # --- Composite ---
     CompositeEnabled: bool | None = Field(
-        default=None, description="Enable/disable the Composite filter section (DR 21.1.0+)"
+        default=None,
+        description="Enable/disable the Composite filter section (DR 21.1.0+)",
     )
-    CompositeMode: _CompositeMode | None = Field(default=None, description="Composite mode")
+    CompositeMode: _CompositeMode | None = Field(
+        default=None, description="Composite mode"
+    )
     Opacity: float | None = Field(
         default=None, ge=0.0, le=100.0, description="0.0 to 100.0"
     )
@@ -1255,12 +1300,16 @@ class TimelineItemProperties(BaseModel):
         default=None,
         description="Enable/disable the Retime and Scaling filter section (DR 21.1.0+)",
     )
-    RetimeProcess: _RetimeProcess | None = Field(default=None, description="Retime process")
+    RetimeProcess: _RetimeProcess | None = Field(
+        default=None, description="Retime process"
+    )
     MotionEstimation: _MotionEstimation | None = Field(
         default=None, description="Motion estimation mode"
     )
     Scaling: _Scaling | None = Field(default=None, description="Scaling mode")
-    ResizeFilter: _ResizeFilter | None = Field(default=None, description="Resize filter")
+    ResizeFilter: _ResizeFilter | None = Field(
+        default=None, description="Resize filter"
+    )
 
     # --- Audio (DR 21.1.0+) ---
     AudioVolumeEnabled: bool | None = Field(
@@ -1329,7 +1378,8 @@ class TimelineItemProperties(BaseModel):
         default=None, gt=0, description="Transition duration in frames"
     )
     TransitionAlignment: Literal["left", "center", "right"] | None = Field(
-        default=None, description="Placement of the transition relative to the edit point"
+        default=None,
+        description="Placement of the transition relative to the edit point",
     )
 
 
@@ -1361,7 +1411,9 @@ class QuickExportRenderStatus(BaseModel):
     EstimatedTimeRemainingInMs: int | None = Field(
         default=None, description="Time remaining to render (set for rendering jobs)"
     )
-    Error: str | None = Field(default=None, description="Error details (set on failure)")
+    Error: str | None = Field(
+        default=None, description="Error details (set on failure)"
+    )
 
 
 class TranscribeAudioStatus(BaseModel):
@@ -1376,7 +1428,8 @@ class TranscribeAudioStatus(BaseModel):
         default=None, description="Completion percentage (set while in progress)"
     )
     CurrentClipIndex: int | None = Field(
-        default=None, description="Index of the clip being analyzed (set while in progress)"
+        default=None,
+        description="Index of the clip being analyzed (set while in progress)",
     )
     TotalClips: int | None = Field(
         default=None, description="Total clips to analyze (set while in progress)"
@@ -1384,7 +1437,9 @@ class TranscribeAudioStatus(BaseModel):
     EstimatedTimeRemaining: int | None = Field(
         default=None, description="Time remaining in seconds (set while in progress)"
     )
-    Error: str | None = Field(default=None, description="Error details (set on failure)")
+    Error: str | None = Field(
+        default=None, description="Error details (set on failure)"
+    )
 
 
 class SlateAnalysisStatus(BaseModel):
@@ -1399,7 +1454,8 @@ class SlateAnalysisStatus(BaseModel):
         default=None, description="Completion percentage (set during analysis)"
     )
     CurrentClipIndex: int | None = Field(
-        default=None, description="Index of the clip being analyzed (set during analysis)"
+        default=None,
+        description="Index of the clip being analyzed (set during analysis)",
     )
     TotalClips: int | None = Field(
         default=None, description="Total clips to analyze (set during analysis)"
@@ -1407,7 +1463,9 @@ class SlateAnalysisStatus(BaseModel):
     EstimatedTimeRemaining: int | None = Field(
         default=None, description="Time remaining in seconds (set during analysis)"
     )
-    Error: str | None = Field(default=None, description="Error details (set on failure)")
+    Error: str | None = Field(
+        default=None, description="Error details (set on failure)"
+    )
 
 
 class SmartReframeStatus(BaseModel):
@@ -1427,7 +1485,9 @@ class SmartReframeStatus(BaseModel):
     EstimatedTimeRemaining: int | None = Field(
         default=None, description="Time remaining in seconds (set during analysis)"
     )
-    Error: str | None = Field(default=None, description="Error details (set on failure)")
+    Error: str | None = Field(
+        default=None, description="Error details (set on failure)"
+    )
 
 
 class DetectSceneCutsStatus(BaseModel):
@@ -1464,7 +1524,9 @@ class CreateSubtitlesFromAudioStatus(BaseModel):
     EstimatedTimeRemaining: int | None = Field(
         default=None, description="Time remaining in seconds (set during analysis)"
     )
-    Error: str | None = Field(default=None, description="Error details (set on failure)")
+    Error: str | None = Field(
+        default=None, description="Error details (set on failure)"
+    )
 
 
 ###################################
@@ -1475,9 +1537,7 @@ class EffectInfo(BaseModel):
     """Effect description returned by ``Resolve.get_effects_list`` and
     ``Effect.get_info``. Pass ``category`` and ``id`` to ``add_effect``."""
 
-    category: str | None = Field(
-        default=None, description='"fusion", "ofx" or "audio"'
-    )
+    category: str | None = Field(default=None, description='"fusion", "ofx" or "audio"')
     id: str | None = Field(default=None, description="Unique identifier of the effect")
     name: str | None = Field(default=None, description="Display name of the effect")
 
@@ -1505,7 +1565,7 @@ class ExportFrameOptions(BaseModel):
     )
     filePath: str | None = Field(
         default=None,
-        description='Output file path, format inferred from the extension. Required when '
+        description="Output file path, format inferred from the extension. Required when "
         'outputType is "file"',
     )
     maxDimension: int | None = Field(
@@ -1562,7 +1622,9 @@ class ExportFrameResult(BaseModel):
     success: bool | None = Field(
         default=None, description="True if the frame was exported successfully"
     )
-    error: str | None = Field(default=None, description="Error message (set on failure)")
+    error: str | None = Field(
+        default=None, description="Error message (set on failure)"
+    )
     data: str | None = Field(
         default=None,
         description='Base64-encoded image bytes (set when outputType is "encodedString" '
@@ -1623,7 +1685,7 @@ class ExportThumbnailsOptions(BaseModel):
     )
     filePath: str | None = Field(
         default=None,
-        description='Output file path, format inferred from the extension. Required when '
+        description="Output file path, format inferred from the extension. Required when "
         'outputType is "file"',
     )
     maxDimension: int | None = Field(
@@ -1652,7 +1714,9 @@ class ExportThumbnailsResult(BaseModel):
     success: bool | None = Field(
         default=None, description="True if the thumbnails were composited successfully"
     )
-    error: str | None = Field(default=None, description="Error message (set on failure)")
+    error: str | None = Field(
+        default=None, description="Error message (set on failure)"
+    )
     data: str | None = Field(
         default=None,
         description='Base64-encoded sheet bytes (set when outputType is "encodedString" '
@@ -1710,16 +1774,14 @@ class ExtrasPackageInfo(BaseModel):
     description: str | None = Field(
         default=None, description="Localized description of the package"
     )
-    status: (
-        Literal["installed", "downloading", "installing", "notInstalled"] | None
-    ) = Field(default=None, description="Current package state")
+    status: Literal["installed", "downloading", "installing", "notInstalled"] | None = (
+        Field(default=None, description="Current package state")
+    )
     progress: float | None = Field(
         default=None,
         description="How far the current phase has got, 0.0 to 1.0",
     )
-    downloadSize: int | None = Field(
-        default=None, description="Download size in bytes"
-    )
+    downloadSize: int | None = Field(default=None, description="Download size in bytes")
     installedSize: int | None = Field(
         default=None, description="Size on disk once installed, in bytes"
     )
@@ -1743,7 +1805,9 @@ class TimelineItemPosition(BaseModel):
         "move_items",
     )
     trackIndex: int | None = Field(
-        default=None, ge=1, description="1-based track index. Omit to keep the current track"
+        default=None,
+        ge=1,
+        description="1-based track index. Omit to keep the current track",
     )
     startFrame: float | None = Field(
         default=None, description="Start frame. Omit to keep the current frame"
@@ -1783,7 +1847,9 @@ class CopyAttributesOptions(BaseModel):
     allVideoAttributes: bool | None = Field(
         default=None, description="Copy all video attributes"
     )
-    compositionMode: bool | None = Field(default=None, description="Copy composition mode")
+    compositionMode: bool | None = Field(
+        default=None, description="Copy composition mode"
+    )
     opacity: bool | None = Field(default=None, description="Copy opacity")
     position: bool | None = Field(default=None, description="Copy position")
     rotationAngle: bool | None = Field(default=None, description="Copy rotation angle")
@@ -1815,7 +1881,9 @@ class CopyAttributesOptions(BaseModel):
     motionEstimation: bool | None = Field(
         default=None, description="Copy motion estimation"
     )
-    videoPlugins: bool | None = Field(default=None, description="Copy video plugins/filters")
+    videoPlugins: bool | None = Field(
+        default=None, description="Copy video plugins/filters"
+    )
     colorCorrection: bool | None = Field(
         default=None, description="Copy color correction/grade"
     )
@@ -1827,8 +1895,12 @@ class CopyAttributesOptions(BaseModel):
         description="Copy all audio attributes (audioVolume, audioPlugins, audioEqualizer)",
     )
     audioVolume: bool | None = Field(default=None, description="Copy audio volume")
-    audioPlugins: bool | None = Field(default=None, description="Copy audio plugins/filters")
-    audioEqualizer: bool | None = Field(default=None, description="Copy audio equalizer")
+    audioPlugins: bool | None = Field(
+        default=None, description="Copy audio plugins/filters"
+    )
+    audioEqualizer: bool | None = Field(
+        default=None, description="Copy audio equalizer"
+    )
 
     # --- Retime ---
     retimeEffect: bool | None = Field(
@@ -2041,7 +2113,10 @@ class PhotoRenderSettings(BaseModel):
         default=None, gt=0, description="Long side in pixels (ScaleMode LONG_SIDE)"
     )
     ScalePercent: int | None = Field(
-        default=None, ge=25, le=100, description="Scale in percent, 25 to 100 (ScaleMode PERCENT)"
+        default=None,
+        ge=25,
+        le=100,
+        description="Scale in percent, 25 to 100 (ScaleMode PERCENT)",
     )
     ScaleMegapixels: float | None = Field(
         default=None,
@@ -2113,7 +2188,10 @@ class PhotoQuickExportRenderSettings(BaseModel):
         "default: 100)",
     )
     Resolution: int | None = Field(
-        default=None, ge=40, le=1200, description="Resolution in ppi, 40 to 1200 (default: 72)"
+        default=None,
+        ge=40,
+        le=1200,
+        description="Resolution in ppi, 40 to 1200 (default: 72)",
     )
     IncludeMetadata: bool | None = Field(
         default=None, description="Embed metadata in the exported image (default: True)"
@@ -2135,8 +2213,12 @@ class PhotoAlbumItemProperties(BaseModel):
     SourceTransformEnabled: bool | None = Field(
         default=None, description="Enable/disable the Source Transform filter section"
     )
-    Pan: float | None = Field(default=None, description="-4.0*width to 4.0*width pixels")
-    Tilt: float | None = Field(default=None, description="-4.0*height to 4.0*height pixels")
+    Pan: float | None = Field(
+        default=None, description="-4.0*width to 4.0*width pixels"
+    )
+    Tilt: float | None = Field(
+        default=None, description="-4.0*height to 4.0*height pixels"
+    )
     ZoomX: float | None = Field(
         default=None, ge=0.01, le=100.0, description="0.01 to 100.0 (1.0 = no zoom)"
     )
@@ -2147,7 +2229,9 @@ class PhotoAlbumItemProperties(BaseModel):
     RotationAngle: float | None = Field(
         default=None, ge=-360.0, le=360.0, description="-360.0 to 360.0 degrees"
     )
-    Pitch: float | None = Field(default=None, ge=-1.5, le=1.5, description="-1.5 to 1.5")
+    Pitch: float | None = Field(
+        default=None, ge=-1.5, le=1.5, description="-1.5 to 1.5"
+    )
     Yaw: float | None = Field(default=None, ge=-1.5, le=1.5, description="-1.5 to 1.5")
     FlipX: bool | None = Field(default=None, description="Flip horizontally")
     FlipY: bool | None = Field(default=None, description="Flip vertically")
@@ -2163,7 +2247,9 @@ class PhotoAlbumItemProperties(BaseModel):
     CropRight: float | None = Field(default=None, ge=0.0, description="0.0 to width")
     CropTop: float | None = Field(default=None, ge=0.0, description="0.0 to height")
     CropBottom: float | None = Field(default=None, ge=0.0, description="0.0 to height")
-    CropRatio: PhotoCropRatio | None = Field(default=None, description="Crop ratio preset")
+    CropRatio: PhotoCropRatio | None = Field(
+        default=None, description="Crop ratio preset"
+    )
     CropLockAspectRatio: bool | None = Field(
         default=None, description="Lock the crop aspect ratio"
     )
@@ -2172,7 +2258,9 @@ class PhotoAlbumItemProperties(BaseModel):
     SourceLooksEnabled: bool | None = Field(
         default=None, description="Enable/disable the Source Looks filter section"
     )
-    SourceLookType: PhotoLookType | None = Field(default=None, description="Look preset")
+    SourceLookType: PhotoLookType | None = Field(
+        default=None, description="Look preset"
+    )
 
 
 ###################################
@@ -2315,7 +2403,9 @@ class RenderJobInfo(BaseModel):
     IsExportVideo: bool | None = Field(default=None, description="Video export enabled")
     IsExportAudio: bool | None = Field(default=None, description="Audio export enabled")
     FormatWidth: int | None = Field(default=None, description="Output width in pixels")
-    FormatHeight: int | None = Field(default=None, description="Output height in pixels")
+    FormatHeight: int | None = Field(
+        default=None, description="Output height in pixels"
+    )
     FrameRate: str | float | None = Field(
         default=None, description='Frame rate, e.g. "23.976"'
     )
@@ -2423,4 +2513,120 @@ class RenderJobInfo(BaseModel):
     )
     PhotoResolutionUnit: int | float | None = Field(
         default=None, description="Photo resolution unit"
+    )
+
+
+###################################
+# Compound Clip, Markers & Marks (DR 21.2.2)
+
+MarkerColorName = Literal[
+    "Blue",
+    "Cyan",
+    "Green",
+    "Yellow",
+    "Red",
+    "Pink",
+    "Purple",
+    "Fuchsia",
+    "Rose",
+    "Lavender",
+    "Sky",
+    "Mint",
+    "Lemon",
+    "Sand",
+    "Cocoa",
+    "Cream",
+]
+
+MarkType = Literal["video", "audio", "all"]
+
+
+class CompoundClipOptions(BaseModel):
+    """Options (``clipInfo``) for ``Timeline.create_compound_clip`` and
+    ``CompoundClip.create_compound_clip``.
+
+    All fields are optional; only fields explicitly set are sent
+    (use ``model_dump(exclude_none=True)``).
+    """
+
+    startTimecode: str | None = Field(
+        default=None,
+        description='Start timecode, e.g. "00:00:00:00"',
+    )
+    name: str | None = Field(
+        default=None,
+        description="Compound clip name",
+    )
+
+
+class MarkInOutRange(BaseModel):
+    """In/out frame range for video or audio marks."""
+
+    model_config = ConfigDict(populate_by_name=True, extra="allow")
+
+    in_: int | None = Field(
+        default=None,
+        alias="in",
+        description="In-point frame offset relative to start, e.g. 10",
+    )
+    out: int | None = Field(
+        default=None,
+        description="Out-point frame offset relative to start, e.g. 320",
+    )
+
+    def __bool__(self) -> bool:
+        return self.in_ is not None or self.out is not None
+
+
+class MarkInOut(BaseModel):
+    """In/out mark ranges returned by ``Timeline.get_mark_in_out``,
+    ``MediaPoolItem.get_mark_in_out`` and ``CompoundClip.get_mark_in_out``.
+
+    ``video`` and ``audio`` are ``None`` when the respective marks are not set
+    (empty dicts returned by Resolve are normalized to ``None``).
+    Evaluates to ``False`` in boolean contexts when neither range is set.
+    """
+
+    model_config = ConfigDict(extra="allow")
+
+    video: MarkInOutRange | None = Field(
+        default=None, description="Video mark in/out range"
+    )
+    audio: MarkInOutRange | None = Field(
+        default=None, description="Audio mark in/out range"
+    )
+
+    @field_validator("video", "audio", mode="before")
+    @classmethod
+    def _empty_dict_to_none(cls, value: Any) -> Any:
+        if isinstance(value, dict) and not value:
+            return None
+        return value
+
+    def __bool__(self) -> bool:
+        return bool(self.video) or bool(self.audio)
+
+
+class MarkerInfo(BaseModel):
+    """Marker metadata returned by ``get_markers`` and
+    ``get_marker_by_custom_data`` on ``Timeline``, ``TimelineItem``,
+    ``MediaPoolItem`` and ``CompoundClip``.
+
+    Extra keys returned by DaVinci Resolve beyond the documented fields are
+    preserved.
+    """
+
+    model_config = ConfigDict(extra="allow")
+
+    color: MarkerColorName | str | None = Field(
+        default=None, description='Marker color name, e.g. "Blue", "Green"'
+    )
+    duration: int | None = Field(
+        default=None, description="Marker duration in frames, e.g. 1"
+    )
+    note: str | None = Field(default=None, description="Marker text note")
+    name: str | None = Field(default=None, description='Marker name, e.g. "Marker 1"')
+    customData: str | None = Field(
+        default=None,
+        description="Custom data field not exposed via UI",
     )

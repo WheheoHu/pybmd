@@ -116,9 +116,7 @@ class TimelineImportOptions:
             "interlaceProcessing": self.interlace_pricessing,
             "setProjectSettings": self.set_project_settings,
         }
-        return {
-            key: value for key, value in optional_keys.items() if value is not None
-        }
+        return {key: value for key, value in optional_keys.items() if value is not None}
 
 
 # def asdict_inside_list(list: list) -> list:
@@ -369,9 +367,7 @@ class MediaPool(WrapperBase):
         media_pool_items = self._media_pool.ImportMedia(file_paths)
         if not media_pool_items:
             return []
-        return [
-            MediaPoolItem(media_pool_item) for media_pool_item in media_pool_items
-        ]
+        return [MediaPoolItem(media_pool_item) for media_pool_item in media_pool_items]
 
     @multimethod
     def import_media(  # noqa: F811
@@ -402,9 +398,7 @@ class MediaPool(WrapperBase):
         )
         if not media_pool_items:
             return []
-        return [
-            MediaPoolItem(media_pool_item) for media_pool_item in media_pool_items
-        ]
+        return [MediaPoolItem(media_pool_item) for media_pool_item in media_pool_items]
 
     @multimethod
     def import_media(self, clip_info_list: List[dict]) -> List[MediaPoolItem]:  # noqa: F811
@@ -428,9 +422,7 @@ class MediaPool(WrapperBase):
         media_pool_items = self._media_pool.ImportMedia(clip_info_list)
         if not media_pool_items:
             return []
-        return [
-            MediaPoolItem(media_pool_item) for media_pool_item in media_pool_items
-        ]
+        return [MediaPoolItem(media_pool_item) for media_pool_item in media_pool_items]
 
     def import_timeline_from_file(
         self,

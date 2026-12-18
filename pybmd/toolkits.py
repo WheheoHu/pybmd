@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 import time
 import re
-from typing import Dict, Iterable, List, Optional
+from typing import TYPE_CHECKING, Iterable, List, Optional
 
 from pybmd.gallery_still import GalleryStill
 from pybmd.gallery_still_album import GalleryStillAlbum, StillFormat
@@ -14,6 +14,9 @@ from pybmd.project import Project
 from pybmd.timeline import Timeline, TrackType
 from pybmd.media_pool import MediaPool
 from dftt_timecode import DfttTimecode
+
+if TYPE_CHECKING:
+    from pybmd.settings import MarkerInfo
 
 
 def change_timeline_resolution(timeline: Timeline, width, height) -> bool:
@@ -111,7 +114,7 @@ class MarkerStill(object):
     clip_obj: MediaPoolItem
     marker_record_tc: DfttTimecode
     marker_source_tc: DfttTimecode
-    marker_info: Dict
+    marker_info: Optional["MarkerInfo"] = None
 
     def get_property(self):
         return [
@@ -456,12 +459,14 @@ class StillManager(object):
                 logger.warning("Failed to grab still for clip %s.", clip.get_name())
                 continue
 
+            from pybmd.settings import MarkerInfo
+
             marker_still = MarkerStill(
                 still,
                 clip,
                 timelineitem_still_timecode,
                 marker_source_tc,
-                {},
+                MarkerInfo(),
             )
             self.marker_still_list.append(marker_still)
             if sleep_interval:
@@ -472,13 +477,21 @@ class StillManager(object):
     def _get_metadata(self, marker_still: MarkerStill, wildcard: str) -> str:
         """Resolve wildcard placeholders used while formatting filenames."""
 
+        def _marker_field(field: str) -> str:
+            info = marker_still.marker_info
+            if info is None:
+                return ""
+            if isinstance(info, dict):
+                return info.get(field, "") or ""
+            return getattr(info, field, None) or ""
+
         handlers = {
             "clip_frame_tc": lambda: (
                 f"{int(marker_still.marker_source_tc.timecode_output('frame')):08d}"
             ),
             "reel_number": lambda: self._extract_reel_number(marker_still),
-            "marker_note": lambda: marker_still.marker_info.get("note", ""),
-            "marker_name": lambda: marker_still.marker_info.get("name", ""),
+            "marker_note": lambda: _marker_field("note"),
+            "marker_name": lambda: _marker_field("name"),
         }
 
         if wildcard in handlers:
